@@ -41,11 +41,11 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 		}
 
 		const configPassword = await getConfiguredPassword();
-		if (password !== configPassword) {
+		if (!configPassword || password !== configPassword) {
 			return reply.code(401).send({ error: "Wrong password" });
 		}
 
-		const token = createSession();
+		const token = createSession(configPassword);
 		return { token };
 	});
 
@@ -58,7 +58,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 			? authHeader.slice(7)
 			: null;
 
-		if (token && isValidToken(token)) {
+		if (token && (await isValidToken(token))) {
 			revokeSession(token);
 		}
 

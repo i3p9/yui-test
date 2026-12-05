@@ -5,14 +5,15 @@
 //
 // Design
 // ------
-// On login the server generates a random 64-char hex token and keeps it in an
-// in-memory Set. The client stores the token in localStorage and sends it as:
+// On login the server issues "<nonce>.<hmac>", where hmac = HMAC-SHA256 of the
+// nonce keyed by the password. Tokens are stateless, so they survive server
+// restarts; changing the password invalidates them all. The client stores the token in localStorage and sends it as:
 //   Authorization: Bearer <token>     (all normal API requests)
 //   ?token=<token>                    (stream URLs — browsers can't set headers
 //                                     on <video src="..."> requests)
 //
-// Server restart invalidates all sessions — users just log in again. This is
-// fine for a personal archive accessed by a handful of people.
+// Logout revokes a token in memory only, so a restart revives it. The client
+// drops its copy on logout anyway; fine for a personal archive.
 //
 // Password source (in priority order):
 //   1. AUTH_PASSWORD env var        — good for Docker / no config-file editing
@@ -20,28 +21,38 @@
 //
 // If neither is set, auth is disabled and all routes are public.
 
-import { randomBytes } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { loadConfig } from "./config.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 
-// In-memory token store. A Set is enough — we never need to look up by user.
-const validTokens = new Set<string>();
+// Tokens revoked by logout since the last restart.
+const revokedTokens = new Set<string>();
 
-/** Generate and register a new session token. */
-export function createSession(): string {
-	const token = randomBytes(32).toString("hex");
-	validTokens.add(token);
-	return token;
+function sign(nonce: string, password: string): string {
+	return createHmac("sha256", password).update(nonce).digest("hex");
 }
 
-/** Check whether a token is currently valid. */
-export function isValidToken(token: string): boolean {
-	return validTokens.has(token);
+/** Generate a new signed session token. */
+export function createSession(password: string): string {
+	const nonce = randomBytes(16).toString("hex");
+	return `${nonce}.${sign(nonce, password)}`;
+}
+
+/** Check whether a token was signed with the current password and not revoked. */
+export async function isValidToken(token: string): Promise<boolean> {
+	if (revokedTokens.has(token)) return false;
+	const password = await getConfiguredPassword();
+	if (!password) return false;
+	const [nonce, mac] = token.split(".");
+	if (!nonce || !mac) return false;
+	const expected = Buffer.from(sign(nonce, password));
+	const given = Buffer.from(mac);
+	return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 /** Invalidate a token (logout). */
 export function revokeSession(token: string): void {
-	validTokens.delete(token);
+	revokedTokens.add(token);
 }
 
 /**
@@ -103,7 +114,7 @@ export async function authMiddleware(
 
 	const token = headerToken ?? queryToken;
 
-	if (!token || !isValidToken(token)) {
+	if (!token || !(await isValidToken(token))) {
 		return reply
 			.code(401)
 			.send({ error: "Unauthorized", message: "Invalid or missing token" });
