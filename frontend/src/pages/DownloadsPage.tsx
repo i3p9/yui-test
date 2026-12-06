@@ -5,7 +5,7 @@ import { downloads, type DownloadRun, type DownloadSettings, type DownloadSource
   type ImportPreview, type Quality, type RunsResponse, type SourceInput } from '../lib/download-api';
 import type { Library } from '../types';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { formatBytes, timeAgo } from '../utils/format';
+import { formatBytes, plural, timeAgo } from '../utils/format';
 import { Button, Checkbox, Drawer, ErrorBanner, Field, IconButton, Input, Menu, Notice, Page, PageHeader, ProgressBar,
   Row, Section, Select, StatusBadge } from '../components/ui';
 
@@ -280,7 +280,9 @@ function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSet
   const [tools, setTools] = useState<Awaited<ReturnType<typeof downloads.tools>> | null>(null);
   const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [archive, setArchive] = useState<{ count: number; content: string } | null>(null);
   useEffect(() => {
+    downloads.archive().then(setArchive).catch(e => setError(e.message));
     downloads.cookies().then(setCookies).catch(e => setError(e.message));
     downloads.tools().then(setTools).catch(e => setError(e.message));
   }, []);
@@ -317,10 +319,20 @@ function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSet
         {tools && <StatusBadge tone={tools.ready ? 'success' : 'error'}>{tools.ytDlp ?? 'Missing'}</StatusBadge>}
         <Button variant="ghost" disabled={busy} onClick={() => run(async () => setTools(await downloads.tools()))}>Check</Button>
       </Row>
+      <Row label="archive.txt" detail={archive && plural(archive.count, 'video')}>
+        <Button disabled={!archive?.count} onClick={() => archive && saveText('archive.txt', archive.content)}>Download</Button>
+      </Row>
     </Section>
     {showImport ? <ImportForm libraries={libraries} onDone={onSaved} />
       : <Button variant="ghost" onClick={() => setShowImport(true)}>Import from yt-dlp lists…</Button>}
   </div>;
+}
+
+function saveText(name: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function ImportForm({ libraries, onDone }: { libraries: Library[]; onDone: () => void }) {
