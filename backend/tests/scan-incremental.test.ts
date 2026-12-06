@@ -1,3 +1,4 @@
+import { useDataDir } from '../src/lib/paths.js';
 // Incremental scans skip unchanged files (stat only) but must still pick up real changes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -20,18 +21,17 @@ async function addVideo(dir: string, id: string, { title = `Video ${id}`, size =
 
 test('incremental scan skips unchanged files but catches edits, additions, removals and duplicates', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'yui-incremental-test-'));
-  process.env.DATABASE_URL = `file:${join(dir, 'test.db')}`;
-  process.env.CONFIG_PATH = join(dir, 'config.json');
+  useDataDir(dir);
   clearConfigCache();
   try {
     execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
     await new MigrationService().runMigrations();
     const channels = join(dir, 'channels'), liked = join(dir, 'liked');
     const config = await loadConfig();
-    await writeFile(process.env.CONFIG_PATH, JSON.stringify({ ...config, libraries: [
+    await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify({ ...config, libraries: [
       { name: 'Channels', path: channels, mediaType: 'channel_archive', skip: false },
       { name: 'Liked', path: liked, mediaType: 'liked_videos', skip: false },
-    ], scanOptions: { ...config.scanOptions, generateThumbnails: false, fetchMetadata: false } }));
+    ] }));
     clearConfigCache();
 
     const edited = await addVideo(join(channels, 'Chan'), 'aaaaaaaaaaa');

@@ -29,14 +29,8 @@ services:
     ports:
       - "3001:3001"
     volumes:
-      - ./config:/config
       - ./data:/data
-      - ./thumbnails:/app/.thumbnails
-      - ./metadata:/app/.metadata
       - /path/to/videos:/media:ro
-    environment:
-      - CONFIG_PATH=/config/config.json
-      - DATABASE_URL=file:/data/yui.db
     restart: unless-stopped
 ```
 
@@ -45,6 +39,7 @@ docker compose up -d
 ```
 
 Open http://localhost:3001 and add `/media` (or a folder inside it) as a library.
+Updating and backups are in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Configuration
 
@@ -52,6 +47,7 @@ Open http://localhost:3001 and add `/media` (or a folder inside it) as a library
 |---|---|---|
 | `AUTH_PASSWORD` | | Password for the web UI |
 | `DOWNLOADS_ENABLED` | `true` | `false` hides the Downloads page |
+| `DATA_DIR` | `/data` | Where yui keeps its config, database and thumbnails |
 
 ## Folder layout
 

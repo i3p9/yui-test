@@ -3,13 +3,14 @@ import { constants, createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { getConfigPath, loadConfig } from '../lib/config.js';
+import { loadConfig } from '../lib/config.js';
+import { downloadsDir } from '../lib/paths.js';
 import { getPrismaClient } from '../lib/database.js';
 import { DownloadError, type DownloadSnapshot } from './download-validation.js';
 import { VIDEO_ID } from './liked-video-order-service.js';
 
 export function stateDirectory(): string {
-  return resolve(process.env.DOWNLOAD_STATE_DIR || join(dirname(getConfigPath()), '.downloads'));
+  return downloadsDir();
 }
 export function inside(root: string, child: string): boolean {
   const rel = relative(root, child);

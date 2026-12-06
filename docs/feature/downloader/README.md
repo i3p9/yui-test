@@ -99,9 +99,8 @@ YouTube rejects authentication; an uploaded file alone does not prove a working 
 
 ## Persistent files and deployment
 
-Downloader state defaults to `.downloads` beside `CONFIG_PATH` (`/config/.downloads`
-in the standard container). `DOWNLOAD_STATE_DIR` can override it. Back up this directory
-along with SQLite/config; it contains the shared archive, private cookies, and unresolved
+Downloader state lives in `downloads/` inside the data folder (`/data/downloads` in the
+container). It is backed up with the rest of `data/`; it contains the shared archive, private cookies, and unresolved
 run receipts/logs. Keep it out of static serving and source control.
 
 Downloads stage under `<library>/.yui-staging/<run-id>` on the destination filesystem.

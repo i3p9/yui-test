@@ -1,3 +1,4 @@
+import { thumbnailsDir } from '../lib/paths.js';
 // ============================================
 // STREAMING ROUTES
 // ============================================
@@ -104,7 +105,7 @@ const streamRoutes: FastifyPluginAsync = async (fastify) => {
     // Load config to get thumbnail directory
     const config = await loadConfig();
     const optimizedPath = path.join(
-      config.thumbnailDir,
+      thumbnailsDir(),
       videoId,
       `thumb_${size}.jpg`
     );
@@ -158,7 +159,7 @@ const streamRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Load config to get thumbnail directory
     const config = await loadConfig();
-    const thumbnailPath = path.join(config.thumbnailDir, filename);
+    const thumbnailPath = path.join(thumbnailsDir(), filename);
 
     const thumbnailSize = await fileSize(thumbnailPath);
     if (thumbnailSize === null) {

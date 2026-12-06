@@ -1,3 +1,4 @@
+import { useDataDir } from '../src/lib/paths.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, mkdir, readFile, writeFile, rm, stat, symlink, open } from 'node:fs/promises';
@@ -39,9 +40,7 @@ async function fixture(fn: (f: Awaited<ReturnType<typeof setup>>) => Promise<voi
 }
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), 'yui-download-test-'));
-  process.env.DATABASE_URL = `file:${join(dir, 'test.db')}`;
-  process.env.CONFIG_PATH = join(dir, 'config.json');
-  process.env.DOWNLOAD_STATE_DIR = join(dir, '.downloads');
+  useDataDir(dir);
   process.env.YTDLP_PATH = fake;
   delete process.env.AUTH_PASSWORD;
   delete process.env.FAKE_IDS; delete process.env.FAKE_LIKES_FAIL; delete process.env.FAKE_LIKES;
@@ -51,8 +50,7 @@ async function setup() {
   await new MigrationService().runMigrations();
   const library = join(dir, 'library'); await mkdir(library);
   const config = await loadConfig();
-  await writeFile(process.env.CONFIG_PATH, JSON.stringify({ ...config, libraries: [{ name: 'Test', path: library, mediaType: 'channel_archive', skip: false }],
-    scanOptions: { ...config.scanOptions, generateThumbnails: false, fetchMetadata: false } }));
+  await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify({ ...config, libraries: [{ name: 'Test', path: library, mediaType: 'channel_archive', skip: false }] }));
   clearConfigCache();
   const app = Fastify(); app.addHook('onRequest', authMiddleware);
   await app.register(downloadsRoutes, { prefix: '/api/downloads' });
@@ -251,7 +249,7 @@ test('imports preview without mutation, apply idempotently and reject conflicts/
   const content = '# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\ttest\tprivate-test-value\n';
   r = await f.app.inject({ method: 'PUT', url: '/api/downloads/cookies', payload: { content } }); assert.equal(r.statusCode, 200);
   assert.ok(!r.body.includes('private-test-value'));
-  assert.equal((await stat(join(process.env.DOWNLOAD_STATE_DIR!, 'cookies.txt'))).mode & 0o777, 0o600);
+  assert.equal((await stat(join(process.env.DATA_DIR!, 'downloads', 'cookies.txt'))).mode & 0o777, 0o600);
   // Unrelated background jobs (scans, metadata) do not block cookie changes.
   const release = acquireBackgroundJob('test-cookie-use'); assert.ok(release);
   assert.equal((await f.app.inject({ method: 'DELETE', url: '/api/downloads/cookies' })).statusCode, 200); release();
@@ -259,14 +257,13 @@ test('imports preview without mutation, apply idempotently and reject conflicts/
   assert.ok(!redact('https://user:private-password@proxy.test/video').includes('private-password'));
 }));
 
-test('authentication fails closed on invalid config and library references block removal', async () => fixture(async f => {
+test('authentication applies to downloads and library references block removal', async () => fixture(async f => {
   await source(f); const config = await loadConfig();
   const r = await f.app.inject({ method: 'POST', url: '/api/config', payload: { ...config, libraries: [] } });
   assert.equal(r.statusCode, 409, r.body);
-  await writeFile(process.env.CONFIG_PATH!, '{broken'); clearConfigCache();
-  assert.equal((await f.app.inject('/api/downloads/sources')).statusCode, 503);
-  await writeFile(process.env.CONFIG_PATH!, JSON.stringify({ ...config, auth: { password: 'test-password' } })); clearConfigCache();
-  assert.equal((await f.app.inject('/api/downloads/sources')).statusCode, 401);
+  process.env.AUTH_PASSWORD = 'test-password';
+  try { assert.equal((await f.app.inject('/api/downloads/sources')).statusCode, 401); }
+  finally { delete process.env.AUTH_PASSWORD; }
 }));
 
 test('legacy liked scans and order import retain membership through index reset', async () => fixture(async f => {
@@ -324,7 +321,7 @@ test('archive commit failure after rename recovers without overwriting completed
   const run = await f.db.downloadRun.create({ data: { snapshot: JSON.stringify(f.snapshot), trigger: 'manual', createdAt: new Date().toISOString() } });
   const stage = await prepareRun(run.id, f.snapshot);
   assert.equal((await runYtDlp(downloadArgs(f.snapshot, run.id, stage))).exitCode, 0);
-  const receipt = (await readReceipts(run.id))[0], archivePath = join(process.env.DOWNLOAD_STATE_DIR!, 'archive.txt');
+  const receipt = (await readReceipts(run.id))[0], archivePath = join(process.env.DATA_DIR!, 'downloads', 'archive.txt');
   await mkdir(archivePath);
   await assert.rejects(() => publishRun(run.id, f.snapshot, async () => {}));
   assert.equal((await readReceipts(run.id)).length, 1);

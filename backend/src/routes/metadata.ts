@@ -1,3 +1,5 @@
+import { SCAN_OPTIONS } from "../lib/config.js";
+import { thumbnailsDir, metadataFolder } from "../lib/paths.js";
 // ============================================
 // METADATA ROUTES
 // ============================================
@@ -177,10 +179,10 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			}
 
 			// Create metadata fetcher
-			const metadataDir = join(process.cwd(), config.metadataDir);
+			const metadataDir = metadataFolder();
 			const fetcher = new MetadataFetcher(
 				metadataDir,
-				config.scanOptions.metadataConcurrency,
+				SCAN_OPTIONS.metadataConcurrency,
 				saveLocation
 			);
 
@@ -300,10 +302,10 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 							thumbnailsFailed: 0,
 						});
 
-						const thumbnailDir = join(process.cwd(), config.thumbnailDir);
+						const thumbnailDir = thumbnailsDir();
 						const thumbnailGenerator = new ThumbnailGenerator(
 							thumbnailDir,
-							config.scanOptions.thumbnailConcurrency
+							SCAN_OPTIONS.thumbnailConcurrency
 						);
 
 						// Get video paths for thumbnail generation

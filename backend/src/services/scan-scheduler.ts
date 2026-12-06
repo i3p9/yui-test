@@ -1,6 +1,7 @@
 import { readFile, writeFile, rename } from "fs/promises";
 import { z } from "zod";
-import { getConfigPath, loadConfig } from "../lib/config.js";
+import { loadConfig } from "../lib/config.js";
+import { scanScheduleFile } from "../lib/paths.js";
 import type { Config, ScanSchedule } from "../types/index.js";
 import { startScan } from "./scan-service.js";
 
@@ -114,14 +115,14 @@ export const scanScheduler = new ScanScheduler({
 	loadConfig,
 	readState: async () => {
 		try {
-			return StateSchema.parse(JSON.parse(await readFile(`${getConfigPath()}.scan-schedule.json`, "utf-8")));
+			return StateSchema.parse(JSON.parse(await readFile(scanScheduleFile(), "utf-8")));
 		} catch (error: any) {
 			if (error.code === "ENOENT") return null;
 			throw error;
 		}
 	},
 	saveState: async (state) => {
-		const statePath = `${getConfigPath()}.scan-schedule.json`;
+		const statePath = scanScheduleFile();
 		await writeFile(`${statePath}.tmp`, JSON.stringify(state, null, 2), "utf-8");
 		await rename(`${statePath}.tmp`, statePath);
 	},

@@ -25,7 +25,8 @@ import authRoutes from "./routes/auth.js";
 import { authMiddleware } from "./lib/auth.js";
 import { scanScheduler } from "./services/scan-scheduler.js";
 import { MigrationService } from "./services/migration-service.js";
-import { enableWalMode } from "./lib/database.js";
+import { enableWalMode, rewriteLegacyPaths } from "./lib/database.js";
+import { dataDir } from "./lib/paths.js";
 import { DatabaseService } from "./services/database-service.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -159,6 +160,8 @@ const start = async () => {
 		const migrationService = new MigrationService();
 		await migrationService.runMigrations();
 		console.log(`SQLite journal mode: ${await enableWalMode()}`);
+		const moved = await rewriteLegacyPaths();
+		if (moved) console.log(`Pointed ${moved} stored file paths at ${dataDir()}`);
 		const interrupted = await new DatabaseService().closeInterruptedScanLogs();
 		if (interrupted) console.log(`Marked ${interrupted} interrupted scan(s) as failed`);
 

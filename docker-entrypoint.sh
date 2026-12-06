@@ -32,12 +32,9 @@ else
     echo "✓ yt-dlp available ($(yt-dlp --version))"
 fi
 
-# Check if config exists
-if [ -n "$CONFIG_PATH" ] && [ -f "$CONFIG_PATH" ]; then
-    echo "✓ Config file found at: $CONFIG_PATH"
-else
-    echo "ℹ️  Config will be created from defaults"
-fi
+# The database lives in the data folder; prisma reads its location from DATABASE_URL
+export DATABASE_URL="file:${DATA_DIR:-/data}/yui.db"
+echo "✓ Data folder: ${DATA_DIR:-/data}"
 
 # Run database migrations
 echo ""

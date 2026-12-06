@@ -1,7 +1,8 @@
 // Reads and validates config.json from project root
 
 import { readFile, writeFile, mkdir, rename } from "fs/promises";
-import { resolve, dirname } from "path";
+import { dirname } from "path";
+import { configFile } from "./paths.js";
 import { z } from "zod";
 import type { Config } from "../types/index.js";
 
@@ -11,6 +12,7 @@ export const ScanScheduleSchema = z.object({
 	intervalHours: z.number().int().min(1).max(8760),
 });
 
+// config.json holds only what the Manage page edits. Paths come from lib/paths.ts.
 const ConfigSchema = z.object({
 	libraries: z.array(
 		z.object({
@@ -20,77 +22,34 @@ const ConfigSchema = z.object({
 			skip: z.boolean(),
 		})
 	),
-	thumbnailDir: z.string(),
-	metadataDir: z.string(),
-	databaseUrl: z.string(),
-	scanOptions: z.object({
-		parallelism: z.number(),
-		followSymlinks: z.boolean(),
-		generateThumbnails: z.boolean(),
-		thumbnailConcurrency: z.number(),
-		fetchMetadata: z.boolean(),
-		metadataConcurrency: z.number(),
-	}),
 	scanSchedule: ScanScheduleSchema.default({ enabled: false, intervalHours: 48 }),
-	// Optional — if absent, the app runs without auth
-	auth: z.object({ password: z.string() }).optional(),
 });
+
+/** Scan tuning. Nobody needed to change these, so they're constants rather than settings. */
+export const SCAN_OPTIONS = {
+	generateThumbnails: true,
+	thumbnailConcurrency: 2,
+	fetchMetadata: false,
+	metadataConcurrency: 2,
+} as const;
 
 let cachedConfig: Config | null = null;
 let pendingUpdate: Promise<unknown> = Promise.resolve();
 
-// Default configuration
 function getDefaultConfig(): Config {
-	return {
-		libraries: [],
-		thumbnailDir: ".thumbnails",
-		metadataDir: ".metadata",
-		databaseUrl: process.env.DATABASE_URL || "file:/data/yui.db",
-		scanSchedule: { enabled: false, intervalHours: 48 },
-		scanOptions: {
-			parallelism: 4,
-			followSymlinks: false,
-			generateThumbnails: true,
-			thumbnailConcurrency: 2,
-			fetchMetadata: false,
-			metadataConcurrency: 2,
-		},
-	};
+	return { libraries: [], scanSchedule: { enabled: false, intervalHours: 48 } };
 }
 
-export function getConfigPath(): string {
-	return process.env.CONFIG_PATH
-		? resolve(process.env.CONFIG_PATH)
-		: resolve(process.cwd(), "./config.json");
-}
+export const getConfigPath = configFile;
 
 async function ensureConfigExists(configPath: string): Promise<void> {
 	try {
 		await readFile(configPath, "utf-8");
 	} catch (error: any) {
-		if (error.code === "ENOENT") {
-			// Config doesn't exist, create default
-			console.log(
-				"Config file not found, creating default at:",
-				configPath
-			);
-
-			// Ensure directory exists
-			const dir = dirname(configPath);
-			await mkdir(dir, { recursive: true });
-
-			// Write default config
-			const defaultConfig = getDefaultConfig();
-			await writeFile(
-				configPath,
-				JSON.stringify(defaultConfig, null, 2),
-				"utf-8"
-			);
-
-			console.log("✓ Created default config file");
-		} else {
-			throw error;
-		}
+		if (error.code !== "ENOENT") throw error;
+		await mkdir(dirname(configPath), { recursive: true });
+		await writeFile(configPath, JSON.stringify(getDefaultConfig(), null, 2), "utf-8");
+		console.log("Created config at", configPath);
 	}
 }
 
@@ -106,13 +65,8 @@ export async function loadConfig(): Promise<Config> {
 		const configFile = await readFile(configPath, "utf-8");
 		const configData = JSON.parse(configFile);
 
-		// Fill in anything the file leaves out, so a hand-written config can be as short as { "libraries": [] }.
-		const defaults = getDefaultConfig();
-		const validated = ConfigSchema.parse({
-			...defaults,
-			...configData,
-			scanOptions: { ...defaults.scanOptions, ...configData.scanOptions },
-		});
+		// Unknown keys (old path settings, scanOptions) are dropped; missing ones get defaults.
+		const validated = ConfigSchema.parse(configData);
 
 		cachedConfig = validated as Config;
 		return cachedConfig;

@@ -15,14 +15,10 @@
 // Logout revokes a token in memory only, so a restart revives it. The client
 // drops its copy on logout anyway; fine for a personal archive.
 //
-// Password source (in priority order):
-//   1. AUTH_PASSWORD env var        — good for Docker / no config-file editing
-//   2. config.json  auth.password   — set via the config file directly
-//
-// If neither is set, auth is disabled and all routes are public.
+// The password comes from the AUTH_PASSWORD env var. Unset means auth is off
+// and all routes are public.
 
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
-import { loadConfig } from "./config.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 
 // Tokens revoked by logout since the last restart.
@@ -55,14 +51,9 @@ export function revokeSession(token: string): void {
 	revokedTokens.add(token);
 }
 
-/**
- * Return the configured password, or null if auth is disabled.
- * Env var takes priority so Docker users don't need to edit config.json.
- */
+/** The configured password, or null if auth is disabled. */
 export async function getConfiguredPassword(): Promise<string | null> {
-	if (process.env.AUTH_PASSWORD) return process.env.AUTH_PASSWORD;
-	const config = await loadConfig();
-	return config.auth?.password || null;
+	return process.env.AUTH_PASSWORD || null;
 }
 
 /** True when a password is configured (auth is active). */

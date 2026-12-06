@@ -1,13 +1,6 @@
 export interface Config {
 	libraries: Library[];
-	thumbnailDir: string;
-	metadataDir: string;
-	databaseUrl: string;
-	scanOptions: ScanOptions;
 	scanSchedule: ScanSchedule;
-	// Optional password gate. If omitted, the app is open (no auth required).
-	// Can also be set via the AUTH_PASSWORD env var (env takes priority over config).
-	auth?: { password: string };
 }
 
 export interface ScanSchedule {
@@ -20,15 +13,6 @@ export interface Library {
 	mediaType: "channel_archive" | "liked_videos";
 	name: string;
 	skip: boolean;
-}
-
-export interface ScanOptions {
-	parallelism: number;
-	followSymlinks: boolean;
-	generateThumbnails: boolean;
-	thumbnailConcurrency: number;
-	fetchMetadata: boolean;
-	metadataConcurrency: number;
 }
 
 export interface ScanResult {
