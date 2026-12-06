@@ -14,7 +14,7 @@
 
 - Channels, liked videos and the latest uploads, with thumbnails and channel art
 - Resume where you left off
-- Search titles, channels and descriptions, and what's said in videos with subtitles
+- Search titles, channels and descriptions, and what's said in videos: from your subtitle files, or captions fetched from YouTube
 - Scans on demand or on a schedule, reading yt-dlp's `.info.json` files
 - Optional downloader for channels, playlists and single videos
 - Optional password

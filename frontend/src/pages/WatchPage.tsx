@@ -6,6 +6,7 @@ import {
 	getVideo,
 	getStreamUrl,
 	getSubtitleUrl,
+	getTranscriptCaptionsUrl,
 	getRelatedVideos,
 	getVideoNavigation,
 	updateWatchProgress,
@@ -179,20 +180,30 @@ export function WatchPage() {
 	const loadedId = video?.videoId;
 	const videoPath = video?.videoPath;
 	const subtitles = video?.subtitles;
+	const transcript = video?.transcript;
 	const source = useMemo(() => {
 		if (!loadedId) return null;
 		const type = SOURCE_TYPES[videoPath?.split(".").pop()?.toLowerCase() ?? ""];
 		return {
 			type: "video" as const,
 			sources: [{ src: getStreamUrl(loadedId), ...(type && { type }) }],
-			tracks: (subtitles ?? []).filter((s) => s.kind === "vtt" || s.kind === "srt").map((s) => ({
-				kind: "captions" as const,
-				label: languageName(s.language),
-				srclang: s.language || "und",
-				src: getSubtitleUrl(s.id),
-			})),
+			tracks: [
+				...(subtitles ?? []).filter((s) => s.kind === "vtt" || s.kind === "srt").map((s) => ({
+					kind: "captions" as const,
+					label: languageName(s.language),
+					srclang: s.language || "und",
+					src: getSubtitleUrl(s.id),
+				})),
+				// Captions yui fetched from YouTube itself (only when there's no subtitle file).
+				...(transcript && transcript.source !== "subtitle" && transcript.source !== "none" ? [{
+					kind: "captions" as const,
+					label: `${languageName(transcript.language?.replace(/-orig$/, "") ?? "en")} (auto)`,
+					srclang: transcript.language?.replace(/-orig$/, "") || "en",
+					src: getTranscriptCaptionsUrl(loadedId),
+				}] : []),
+			],
 		};
-	}, [loadedId, videoPath, subtitles]);
+	}, [loadedId, videoPath, subtitles, transcript]);
 
 	// Plyr swaps in its own <video> element when it loads a source, so React's
 	// media props never fire. Media events don't bubble, but they do pass through

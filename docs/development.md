@@ -45,6 +45,10 @@ After walking, the scan reads subtitle files (`.vtt`, `.srt`) into the transcrip
 search index and makes thumbnails with ffmpeg for new videos. Unchanged files are
 skipped, so repeat scans are fast.
 
+Videos without a subtitle file can get YouTube's captions from Manage → Missing info →
+Transcripts. They're saved in `data/transcripts/`, never next to the media, which may be
+read-only. Videos YouTube has no captions for are remembered and not asked for again.
+
 ## Database
 
 The schema is in `backend/prisma/schema.prisma`. To change it:

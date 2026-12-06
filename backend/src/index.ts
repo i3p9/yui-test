@@ -21,6 +21,8 @@ import progressRoutes from "./routes/progress.js";
 import metadataRoutes from "./routes/metadata.js";
 import dangerRoutes from "./routes/danger.js";
 import searchRoutes from "./routes/search.js";
+import transcriptRoutes from "./routes/transcripts.js";
+import { captionFetcher } from "./services/caption-fetcher.js";
 import authRoutes from "./routes/auth.js";
 import { authMiddleware } from "./lib/auth.js";
 import { scanScheduler } from "./services/scan-scheduler.js";
@@ -70,6 +72,7 @@ await fastify.register(progressRoutes, { prefix: "/api/progress" });
 await fastify.register(metadataRoutes, { prefix: "/api/metadata" });
 await fastify.register(dangerRoutes, { prefix: "/api/danger" });
 await fastify.register(searchRoutes, { prefix: "/api/search" });
+await fastify.register(transcriptRoutes, { prefix: "/api/transcripts" });
 
 // The downloader is optional and isolated: disabled or failing, everything else keeps working.
 if (downloadsEnabled()) {
@@ -148,6 +151,7 @@ fastify.setNotFoundHandler((request, reply) => {
 
 fastify.addHook("onClose", async () => {
 	await scanScheduler.stop();
+	captionFetcher.stop();
 	try { await downloadService.stop(); } catch (error) { fastify.log.error(error, "Downloader did not stop cleanly"); }
 });
 

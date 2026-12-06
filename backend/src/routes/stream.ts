@@ -164,6 +164,15 @@ const streamRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.type('text/vtt; charset=utf-8').send(text);
   });
 
+  // GET /api/stream/transcript/:videoId - Captions yui fetched or generated itself
+  fastify.get('/transcript/:videoId', async (request, reply) => {
+    const { videoId } = request.params as { videoId: string };
+    const transcript = await prisma.transcript.findUnique({ where: { videoId } });
+    if (!transcript || transcript.source === 'subtitle' || !transcript.path) return reply.code(404).send({ error: 'No captions' });
+    try { return reply.type('text/vtt; charset=utf-8').send(await readFile(transcript.path, 'utf-8')); }
+    catch { return reply.code(404).send({ error: 'Captions file missing' }); }
+  });
+
   // Legacy endpoint for backwards compatibility (if needed)
   // GET /api/stream/thumbnail/:filename - Serve thumbnail by filename
   fastify.get('/thumbnail/:filename', async (request, reply) => {

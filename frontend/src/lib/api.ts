@@ -375,6 +375,19 @@ export const searchTranscripts = (query: string, page = 1) =>
 	);
 
 export const getSubtitleUrl = (id: number) => withToken(`/api/stream/subtitles/${id}`);
+export const getTranscriptCaptionsUrl = (videoId: string) => withToken(`/api/stream/transcript/${videoId}`);
+
+export interface TranscriptStatus {
+	videos: number;
+	withText: number;
+	/** YouTube had no captions, or the video is gone */
+	none: number;
+	untried: number;
+	fetch: { running: boolean; total: number; done: number; found: number; current?: string; error?: string };
+}
+export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
+export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
+export const stopCaptionFetch = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
 
 export const searchFull = (
 	query: string,

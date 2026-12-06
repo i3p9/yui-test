@@ -221,11 +221,11 @@ model DownloadRun {
 // ====================
 // TRANSCRIPTS
 // ====================
-// Spoken text for transcript search, read from a subtitle file (later also fetched
-// or generated). transcript_fts (created in MigrationService) indexes the lines.
+// Spoken text for transcript search, read from a subtitle file or fetched from YouTube.
+// transcript_fts (created in MigrationService) indexes the lines.
 model Transcript {
   videoId   String           @id @map("video_id")
-  source    String           // 'subtitle' for now
+  source    String           // 'subtitle' (a file beside the video), 'youtube' (fetched), 'none' (YouTube had none)
   language  String?
   path      String           // file the text was read from
   fileSize  Int?             @map("file_size") // re-read when the file changes
