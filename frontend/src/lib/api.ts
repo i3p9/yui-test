@@ -362,6 +362,20 @@ export const searchAutocomplete = (
 	}>(`/search/autocomplete?${searchParams.toString()}`);
 };
 
+export interface TranscriptHit {
+	video: { videoId: string; title: string; uploader: string | null; uploaderId: string | null; uploadDate: string | null; durationSeconds: number | null; thumbnailPath: string | null; hasThumbnails: boolean | null };
+	source: string | null;
+	/** snippet marks the matched words with \u0001 … \u0002 */
+	matches: { startMs: number; snippet: string }[];
+}
+
+export const searchTranscripts = (query: string, page = 1) =>
+	fetchAPI<{ items: TranscriptHit[]; total: number; pagination: { page: number; pages: number } }>(
+		`/search/transcripts?${new URLSearchParams({ q: query, page: String(page) })}`,
+	);
+
+export const getSubtitleUrl = (id: number) => withToken(`/api/stream/subtitles/${id}`);
+
 export const searchFull = (
 	query: string,
 	options?: {

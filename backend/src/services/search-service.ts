@@ -230,6 +230,52 @@ export class SearchService {
   }
 
   /**
+   * Videos whose spoken words match, best first, with up to three matching
+   * passages each. Snippets mark the match with \u0001 … \u0002.
+   */
+  async searchTranscripts(query: string, page = 1, limit = 20) {
+    const match = this.prepareFTS5Query(query);
+    if (!match) return { query, items: [], total: 0, pagination: { page, limit, pages: 0 } };
+    const hits = await this.prisma.$queryRawUnsafe<{ videoId: string; startMs: number | bigint; snippet: string }[]>(`
+      SELECT l.video_id AS "videoId", l.start_ms AS "startMs",
+             snippet(transcript_fts, 0, char(1), char(2), '…', 14) AS snippet
+      FROM transcript_fts
+      JOIN transcript_line l ON l.id = transcript_fts.rowid
+      JOIN video v ON v.video_id = l.video_id
+      WHERE transcript_fts MATCH ? AND v.missing_on_disk = false
+      ORDER BY rank
+      LIMIT 2000
+    `, match);
+
+    const byVideo = new Map<string, { startMs: number; snippet: string }[]>();
+    for (const h of hits) {
+      const list = byVideo.get(h.videoId) ?? [];
+      if (list.length < 3) list.push({ startMs: Number(h.startMs), snippet: h.snippet });
+      byVideo.set(h.videoId, list);
+    }
+    const ids = [...byVideo.keys()];
+    const pageIds = ids.slice((page - 1) * limit, page * limit);
+    const videos = await this.prisma.video.findMany({
+      where: { videoId: { in: pageIds } },
+      select: {
+        videoId: true, title: true, uploader: true, uploaderId: true, uploadDate: true,
+        durationSeconds: true, thumbnailPath: true, hasThumbnails: true,
+        transcript: { select: { source: true } },
+      },
+    });
+    const byId = new Map(videos.map((v) => [v.videoId, v]));
+    return {
+      query,
+      items: pageIds.filter((id) => byId.has(id)).map((id) => {
+        const { transcript, ...video } = byId.get(id)!;
+        return { video, source: transcript?.source ?? null, matches: byVideo.get(id)! };
+      }),
+      total: ids.length,
+      pagination: { page, limit, pages: Math.ceil(ids.length / limit) },
+    };
+  }
+
+  /**
    * Prepare query for FTS5 (handle special characters and syntax)
    */
   private prepareFTS5Query(query: string): string {

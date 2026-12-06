@@ -28,6 +28,7 @@ import { MigrationService } from "./services/migration-service.js";
 import { enableWalMode, rewriteLegacyPaths } from "./lib/database.js";
 import { dataDir } from "./lib/paths.js";
 import { DatabaseService } from "./services/database-service.js";
+import { indexTranscripts } from "./services/transcript-indexer.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -174,6 +175,10 @@ const start = async () => {
 			}
 		}
 		await scanScheduler.start();
+		// Libraries scanned before transcript search existed get indexed once, in the background.
+		void indexTranscripts()
+			.then((n) => n && console.log(`Indexed ${n} transcripts`))
+			.catch((error) => fastify.log.error(error, "Transcript indexing failed"));
 
 		const port = Number(process.env.PORT) || 3001;
 		await fastify.listen({

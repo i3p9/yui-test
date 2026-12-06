@@ -1,3 +1,4 @@
+import { indexTranscripts } from "./transcript-indexer.js";
 import { SCAN_OPTIONS } from "../lib/config.js";
 import { thumbnailsDir, metadataFolder } from "../lib/paths.js";
 // ============================================
@@ -181,6 +182,13 @@ export class ScanOrchestrator {
 
 			// Rebuild FTS indexes once (replaces per-video sync)
 			await this.db.rebuildFtsIndexes();
+
+			try {
+				const transcripts = await indexTranscripts();
+				if (transcripts) console.log(`✓ Indexed ${transcripts} transcripts`);
+			} catch (error) {
+				console.error("Failed to index transcripts:", error);
+			}
 
 			// PHASE 2: Generate thumbnails if enabled
 			if (SCAN_OPTIONS.generateThumbnails) {

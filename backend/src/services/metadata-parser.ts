@@ -112,6 +112,9 @@ export class MetadataParser {
 			if (!mediaFile) return false;
 			const videoPath = join(candidate.path, mediaFile);
 			const infoFile = candidate.files.find((f) => f.endsWith(".info.json"));
+			// A subtitle file added or removed beside the video counts as a change.
+			const id = this.findVideoId(candidate);
+			if (candidate.files.filter((f) => isSubtitleFile(f) && (!id || f.includes(id))).length !== known.subtitleCount) return false;
 			const [media, info] = await Promise.all([
 				stat(videoPath),
 				infoFile ? stat(join(candidate.path, infoFile)) : null,
@@ -262,7 +265,7 @@ export class MetadataParser {
 
 				// Try to extract language code (e.g., .en.vtt)
 				const langMatch = filename.match(
-					/\.([a-z]{2})\.(?:vtt|srt|ass)$/i
+					/\.([a-z]{2,3}(?:-[a-z0-9]+)?)\.(?:vtt|srt|ass)$/i
 				);
 				const language = langMatch ? langMatch[1] : undefined;
 

@@ -21,6 +21,7 @@ export interface KnownVideo {
 	filesizeBytes: bigint | null;
 	uploaderId: string | null;
 	missingOnDisk: boolean;
+	subtitleCount: number;
 }
 
 export class DatabaseService {
@@ -30,9 +31,22 @@ export class DatabaseService {
 	/** One query for the whole index, so incremental scans don't look rows up one by one. */
 	async getScanIndex(): Promise<Map<string, KnownVideo>> {
 		const rows = await this.prisma.video.findMany({
-			select: { videoId: true, videoPath: true, mediaMtime: true, infoJsonMtime: true, filesizeBytes: true, uploaderId: true, missingOnDisk: true },
+			select: { videoId: true, videoPath: true, mediaMtime: true, infoJsonMtime: true, filesizeBytes: true, uploaderId: true, missingOnDisk: true, _count: { select: { subtitles: true } } },
 		});
-		return new Map(rows.map(({ videoId, ...known }) => [videoId, known]));
+		return new Map(rows.map(({ videoId, _count, ...known }) => [videoId, { ...known, subtitleCount: _count.subtitles }]));
+	}
+
+	/** Replace a video's subtitle rows when the files beside it changed. */
+	private async syncSubtitles(metadata: ParsedMetadata): Promise<void> {
+		const stored = await this.prisma.subtitle.findMany({ where: { videoId: metadata.videoId }, select: { path: true } });
+		const key = (paths: string[]) => paths.sort().join("\n");
+		if (key(stored.map((s) => s.path)) === key(metadata.subtitles.map((s) => s.path))) return;
+		await this.prisma.$transaction([
+			this.prisma.subtitle.deleteMany({ where: { videoId: metadata.videoId } }),
+			this.prisma.subtitle.createMany({
+				data: metadata.subtitles.map((sub) => ({ videoId: metadata.videoId, language: sub.language, kind: sub.kind, path: sub.path, filesizeBytes: sub.filesizeBytes })),
+			}),
+		]);
 	}
 
 	/** Videos that were marked missing but turned up again unchanged. */
@@ -118,6 +132,8 @@ export class DatabaseService {
 				if (!options?.skipFtsSync) await this.searchService.syncVideo(metadata.videoId);
 				return 'updated';
 			} else {
+				// Subtitles can be added beside an unchanged video (by hand, or fetched later).
+				await this.syncSubtitles(metadata);
 				// Just update scan timestamp
 				await this.prisma.video.update({
 					where: { videoId: metadata.videoId },

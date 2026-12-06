@@ -65,8 +65,10 @@ model Video {
   // Relationships (we'll add these next)
   subtitles              Subtitle[]
   watchProgress          WatchProgress?
+  transcript             Transcript?
 
   // Indexes for faster queries
+
   @@index([uploader])
   @@index([uploaderId])
   @@index([uploadDate])
@@ -214,4 +216,35 @@ model DownloadRun {
   @@index([status, createdAt])
   @@index([scanStatus])
   @@map("download_run")
+}
+
+// ====================
+// TRANSCRIPTS
+// ====================
+// Spoken text for transcript search, read from a subtitle file (later also fetched
+// or generated). transcript_fts (created in MigrationService) indexes the lines.
+model Transcript {
+  videoId   String           @id @map("video_id")
+  source    String           // 'subtitle' for now
+  language  String?
+  path      String           // file the text was read from
+  fileSize  Int?             @map("file_size") // re-read when the file changes
+  indexedAt String           @map("indexed_at")
+
+  video     Video            @relation(fields: [videoId], references: [videoId], onDelete: Cascade)
+  lines     TranscriptLine[]
+
+  @@map("transcript")
+}
+
+model TranscriptLine {
+  id         Int        @id @default(autoincrement())
+  videoId    String     @map("video_id")
+  startMs    Int        @map("start_ms")
+  text       String
+
+  transcript Transcript @relation(fields: [videoId], references: [videoId], onDelete: Cascade)
+
+  @@index([videoId])
+  @@map("transcript_line")
 }

@@ -17,6 +17,7 @@ export class MigrationService {
     try {
       await this.setupFTS5();
       await this.addChannelImageColumns();
+      await this.setupTranscriptSearch();
       console.log('✅ All migrations completed successfully');
     } catch (error) {
       console.error('❌ Migration failed:', error);
@@ -79,6 +80,28 @@ export class MigrationService {
     `);
 
     console.log('✅ FTS5 setup completed');
+  }
+
+  /**
+   * Full-text index over transcript_line, kept in step by triggers so code only
+   * ever writes the plain table.
+   */
+  async setupTranscriptSearch(): Promise<void> {
+    // Checked piece by piece, so a half-finished setup is completed rather than skipped.
+    const [{ count }] = await this.prisma.$queryRawUnsafe<[{ count: number | bigint }]>(
+      `SELECT COUNT(*) AS count FROM sqlite_master WHERE name IN ('transcript_fts', 'transcript_line_ai', 'transcript_line_ad')`,
+    );
+    if (Number(count) === 3) return;
+    const statements = [
+      `CREATE VIRTUAL TABLE IF NOT EXISTS transcript_fts USING fts5(text, content='transcript_line', content_rowid='id', tokenize='unicode61 remove_diacritics 2')`,
+      `CREATE TRIGGER IF NOT EXISTS transcript_line_ai AFTER INSERT ON transcript_line BEGIN
+         INSERT INTO transcript_fts(rowid, text) VALUES (new.id, new.text); END`,
+      `CREATE TRIGGER IF NOT EXISTS transcript_line_ad AFTER DELETE ON transcript_line BEGIN
+         INSERT INTO transcript_fts(transcript_fts, rowid, text) VALUES ('delete', old.id, old.text); END`,
+      `INSERT INTO transcript_fts(transcript_fts) VALUES ('rebuild')`,
+    ];
+    for (const sql of statements) await this.prisma.$executeRawUnsafe(sql);
+    console.log('✅ Transcript search index ready');
   }
 
   /**
