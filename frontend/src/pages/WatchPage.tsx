@@ -204,9 +204,9 @@ export function WatchPage() {
 	];
 
 	return (
-		<div className='h-full overflow-y-auto lg:flex lg:overflow-hidden'>
+		<div className='lg:flex'>
 			{/* Main column */}
-			<div className='lg:flex-1 lg:min-w-0 lg:overflow-y-auto'>
+			<div className='lg:flex-1 lg:min-w-0'>
 				{/* Player: box is sized before the video is known, so no jump */}
 				<div className='watch-column md:px-6 md:pt-4 md:box-content'>
 					<div ref={playerBox} className='watch-player bg-[#000]'>
@@ -271,7 +271,7 @@ export function WatchPage() {
 			</div>
 
 			{/* More videos: below the info on narrow screens, sidebar on lg+ */}
-			<aside className='lg:w-[25rem] lg:flex-shrink-0 lg:overflow-y-auto border-t border-zinc-800 lg:border-t-0'>
+			<aside className='lg:w-[25rem] lg:flex-shrink-0 border-t border-zinc-800 lg:border-t-0'>
 				<div className='p-4 lg:pl-1'>
 					<h2 className='mb-3 font-semibold'>{sameChannel ? `More from ${video!.uploader}` : "Up next"}</h2>
 					<div className='space-y-3'>
