@@ -422,6 +422,22 @@ export class DatabaseService {
 	}
 
 	/**
+	 * Scans run in-process, so any log still "running" at startup was cut off
+	 * by a restart. Mark those failed so they don't show as running forever.
+	 */
+	async closeInterruptedScanLogs(): Promise<number> {
+		const { count } = await this.prisma.scanLog.updateMany({
+			where: { status: "running" },
+			data: {
+				endedAt: new Date().toISOString(),
+				status: "failed",
+				errors: JSON.stringify(["Interrupted: the server stopped during the scan"]),
+			},
+		});
+		return count;
+	}
+
+	/**
 	 * Fail a scan log
 	 */
 	async failScanLog(scanId: number, error: string): Promise<void> {
