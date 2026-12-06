@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { SearchInput } from "./SearchInput";
 import { getHealth } from "../lib/api";
+import { Logo } from "./ui";
 
 interface LayoutProps {
 	children: React.ReactNode;
@@ -34,7 +35,7 @@ function DownloadsIcon({ className, filled }: IconProps) {
 		<path d="M12 4v11m-5-5 5 5 5-5M5 20h14" />
 	</svg>;
 }
-function ConfigIcon({ className, filled }: IconProps) {
+function ManageIcon({ className, filled }: IconProps) {
 	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={filled ? 2.6 : 1.8}>
 		<path d="M4 7h9m4 0h3M4 17h3m4 0h9" /><circle cx="15" cy="7" r="2" fill={filled ? 'currentColor' : 'none'} /><circle cx="9" cy="17" r="2" fill={filled ? 'currentColor' : 'none'} />
 	</svg>;
@@ -50,7 +51,7 @@ const NAV_ITEMS = [
 	{ to: "/channels",  label: "Channels",  Icon: ChannelsIcon,  exact: false },
 	{ to: "/liked",     label: "Liked",     Icon: LikedIcon,     exact: false },
 	{ to: "/downloads", label: "Downloads", Icon: DownloadsIcon, exact: false },
-	{ to: "/configure", label: "Config",    Icon: ConfigIcon,    exact: false },
+	{ to: "/manage",    label: "Manage",    Icon: ManageIcon,    exact: false },
 ] as const;
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
@@ -80,7 +81,7 @@ export function Layout({ children }: LayoutProps) {
 		<div className="min-h-screen bg-black text-white flex flex-col">
 
 			{/* ── Header ─────────────────────────────────────────────────────── */}
-			<header className="sticky top-0 z-50 border-b-2 border-red-600 bg-zinc-950">
+			<header className="sticky top-0 z-50 border-b border-zinc-800 bg-black">
 				<div className="flex h-14 items-center gap-2 px-3 md:gap-4 md:px-4">
 					<button
 						onClick={() => setIsSidebarCollapsed((c: boolean) => !c)}
@@ -91,9 +92,9 @@ export function Layout({ children }: LayoutProps) {
 						<HamburgerIcon className="h-6 w-6" />
 					</button>
 
-					<Link to="/" className="group flex flex-shrink-0 items-center gap-1.5" aria-label="YUI home">
-						<span className="flex h-7 w-7 items-center justify-center bg-red-600 text-lg font-black transition-transform group-hover:-rotate-6">Y</span>
-						<span className="hidden text-lg font-black tracking-tight sm:inline">YUI</span>
+					<Link to="/" className="flex flex-shrink-0 items-center gap-2 px-1" aria-label="YUI home">
+						<Logo className="h-[22px] w-[22px] text-zinc-200" />
+						<span className="hidden text-lg font-bold tracking-tight sm:inline">yui</span>
 					</Link>
 
 					<div className="flex min-w-0 flex-1 justify-center">
@@ -117,12 +118,11 @@ export function Layout({ children }: LayoutProps) {
 									key={to}
 									to={to}
 									aria-current={active ? "page" : undefined}
-									className={`relative flex flex-col items-center gap-1 py-3.5 text-[10px] font-medium transition-colors ${
-										active ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
-									}`}
+									className={`flex flex-col items-center gap-1 py-3.5 text-[10px] font-medium transition-colors ${
+										to === "/manage" ? "mt-auto" : ""
+									} ${active ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-white"}`}
 								>
-									{active && <span className="absolute inset-y-2 left-0 w-0.5 bg-red-600" />}
-									<Icon className={`h-6 w-6 ${active ? "text-red-500" : ""}`} filled={active} />
+									<Icon className="h-6 w-6" filled={active} />
 									<span>{label}</span>
 								</Link>
 							);
@@ -140,7 +140,7 @@ export function Layout({ children }: LayoutProps) {
 			{!isWatchPage && (
 				<nav
 					aria-label="Main"
-					className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t-2 border-zinc-900 bg-zinc-950"
+					className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-800 bg-black"
 					style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
 				>
 					<div className="flex">
@@ -155,7 +155,7 @@ export function Layout({ children }: LayoutProps) {
 										active ? "text-white" : "text-zinc-500 hover:text-zinc-300"
 									}`}
 								>
-									<Icon className={`h-6 w-6 ${active ? "text-red-500" : ""}`} filled={active} />
+									<Icon className="h-6 w-6" filled={active} />
 									<span>{label}</span>
 								</Link>
 							);

@@ -32,3 +32,30 @@ export function formatUploadDate(value: string | null | undefined): string {
   if (days < 7) return `${days} days ago`
   return formatFullDate(value)
 }
+
+/** 522 GB, 1.4 TB */
+export function formatBytes(bytes: number | null | undefined): string {
+  if (!bytes) return '0 B'
+  const i = Math.min(4, Math.floor(Math.log(bytes) / Math.log(1024)))
+  return `${(bytes / 1024 ** i).toFixed(i > 2 ? 1 : 0)} ${['B', 'KB', 'MB', 'GB', 'TB'][i]}`
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago", then the date. For timestamps, not upload days. */
+export function timeAgo(value: string | null | undefined): string {
+  if (!value) return ''
+  const t = new Date(value).getTime()
+  if (isNaN(t)) return ''
+  const min = Math.round((Date.now() - t) / 60_000)
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min} min ago`
+  if (min < 24 * 60) return `${Math.round(min / 60)} h ago`
+  const days = Math.round(min / 1440)
+  if (days < 7) return days === 1 ? 'yesterday' : `${days} days ago`
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: days > 300 ? 'numeric' : undefined })
+}
+
+/** "4m 33s", "12s" */
+export function formatElapsed(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60)
+  return m ? `${m}m ${s % 60}s` : `${s}s`
+}
