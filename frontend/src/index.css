@@ -25,6 +25,32 @@
   --color-on-accent: var(--on-accent);
 }
 
+/* Light theme flips the same variables, so every class above follows it. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-black: #ffffff;
+  --color-white: #0f0f10;
+  --color-zinc-950: #f7f7f8;
+  --color-zinc-900: #efeff1;
+  --color-zinc-800: #e1e1e5;
+  --color-zinc-700: #cdcdd3;
+  --color-zinc-600: #9b9ba4;
+  --color-zinc-500: #6c6c76;
+  --color-zinc-400: #52525b;
+  --color-zinc-300: #3a3a41;
+  --color-zinc-200: #26262b;
+  --color-zinc-100: #18181b;
+  --color-red-400: #c62828;
+  --color-red-300: #b42318;
+  --color-red-200: #912018;
+  --color-red-950: #fdecec;
+  --color-red-900: #f3c1c1;
+  --color-red-700: #e08b8b;
+  --color-emerald-400: #0f7a4f;
+  --color-amber-400: #9a5b00;
+}
+:root { color-scheme: dark; }
+
 :root { --accent: #d4282d; --on-accent: #ffffff; }
 :root[data-accent="amber"] { --accent: #f5a524; --on-accent: #17120a; }
 :root[data-accent="green"] { --accent: #3fb37f; --on-accent: #0b1a12; }
@@ -99,12 +125,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a2a30;
-  border: 3px solid #0e0e10;
+  background: var(--color-zinc-800);
+  border: 3px solid var(--color-black);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a3a41;
+  background: var(--color-zinc-700);
 }
 
 /* Line clamp utilities */

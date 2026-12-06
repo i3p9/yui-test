@@ -230,7 +230,7 @@ export function Drawer({ title, onClose, children, wide }: { title: ReactNode; o
   }, [opener])
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
-      <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-[#000]/60" onClick={onClose} aria-hidden="true" />
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         className={cx('relative flex h-full w-full flex-col border-l border-zinc-800 bg-zinc-950 focus:outline-none', wide ? 'max-w-3xl' : 'max-w-md')}>
         <div className="flex items-center justify-between gap-2 border-b border-zinc-800 py-2 pl-4 pr-2">

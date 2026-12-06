@@ -209,7 +209,7 @@ export function WatchPage() {
 			<div className='lg:flex-1 lg:min-w-0 lg:overflow-y-auto'>
 				{/* Player: box is sized before the video is known, so no jump */}
 				<div className='watch-column md:px-6 md:pt-4 md:box-content'>
-					<div ref={playerBox} className='watch-player bg-black'>
+					<div ref={playerBox} className='watch-player bg-[#000]'>
 						{video && source ? (
 							<Plyr ref={playerRef} source={source} options={PLYR_OPTIONS} />
 						) : (
@@ -296,7 +296,7 @@ export function WatchPage() {
 												</div>
 											)}
 											{!!rv.durationSeconds && (
-												<span className='absolute bottom-1 right-1 bg-black/85 px-1 text-[11px] font-semibold tabular-nums'>
+												<span className='absolute bottom-1 right-1 bg-[#000]/80 px-1 text-[11px] text-[#fff] font-semibold tabular-nums'>
 													{formatDuration(rv.durationSeconds)}
 												</span>
 											)}

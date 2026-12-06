@@ -38,7 +38,7 @@ export function VideoCard({ video, progress, hideChannel = false }: VideoCardPro
           </div>
         )}
         {!!video.durationSeconds && (
-          <span className="absolute bottom-1.5 right-1.5 bg-black/85 px-1 py-px text-xs font-semibold tabular-nums">
+          <span className="absolute bottom-1.5 right-1.5 bg-[#000]/80 px-1 py-px text-xs text-[#fff] font-semibold tabular-nums">
             {formatDuration(video.durationSeconds)}
           </span>
         )}
