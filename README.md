@@ -25,7 +25,7 @@
 # docker-compose.yml
 services:
   yui:
-    build: https://github.com/i3p9/yui.git
+    build: https://github.com/i3p9/yui-test.git
     ports:
       - "3001:3001"
     volumes:
