@@ -1,70 +1,60 @@
-# UI/UX polish plan
+# UI overhaul plan (public release)
 
-Goal: keep the brutalist look (black, red accent, hard borders), but make it condensed,
-consistent, and detail-oriented, so it looks professional rather than rough. Some
-character is fine; it shouldn't look unfinished.
+Goal: someone who has never seen YUI can use it without reading anything. It should
+feel like YouTube's layout with YUI's own quiet look, and nothing should read as
+machine-generated.
 
-Work in this order. Each phase should ship on its own with desktop and mobile checks.
+Mockups: `docs/mockups/index.html` (open in a browser), also at
+https://claude.ai/artifact/LstWjQbDt5zqnf1fEb5XjE.
 
-## 1. Watch page (highest priority)
+Decided (2026-12-05): logo B "Shelf"; red accent by default, with red/amber/green
+selectable per browser in Manage → Appearance; square corners stay; Config is renamed
+**Manage** (library management); download setup stays on the Downloads page, behind a
+settings button.
 
-Problems the owner sees, and their causes in `frontend/src/pages/WatchPage.tsx`:
+## Design rules
 
-- **Player starts tiny, then jumps to full size.** The player sits in an `aspect-video`
-  box, but Plyr sizes itself from the video's own dimensions, which aren't known until
-  metadata loads. Fix: make Plyr and the `<video>` fill the reserved 16:9 box
-  (`height: 100%`, `object-fit: contain`) so the space is fixed from the first paint.
-- **Title pushed off screen on big videos/wide windows.** The player is full width at
-  16:9, so on wide screens it's taller than the viewport. Fix: cap the player height
-  (about `calc(100vh - header - title area)`) and size the width from that, centered,
-  so the title and channel row are always visible without scrolling.
-- **Source type is hard-coded to `video/mp4`** even for `.webm`/`.mkv` files (the
-  downloader produced `.webm` in testing). Use the real type from the file extension.
-- Tidy the area under the player: title, channel, date, description, and the related
-  list spacing.
+What makes the current UI look generated, and the rule that replaces it:
 
-## 2. Shared building blocks
+| Today | Rule |
+|---|---|
+| Uppercase monospace labels everywhere (`VIDEOS`, `SCAN MODE`) | Sentence case. Monospace only for file paths. |
+| Every block is a 2px box with a header bar; boxes inside boxes | One level of grouping: a list of rows with 1px dividers. No nested boxes. |
+| Stat tiles (5 at the top of Config, 4 inside Metadata) | A number only where you can act on it, inline in the row ("21 missing · Fetch"). |
+| Badges on every row (`ACTIVE`, `COMPLETED` ×8) | Show state only when it's unusual (paused, failed, running). Normal is silent. |
+| A hint sentence under most controls | No helper text unless skipping it loses data. Labels and controls should explain themselves. |
+| Uppercase buttons, red rule under each title, red header border | Normal-case buttons. Accent only for the one primary action, progress, and the logo. |
+| Save buttons for single settings | Selects and toggles save on change. |
 
-Before redesigning pages, settle a small set of reusable pieces so every page matches:
+Also: square corners stay (YUI's one signature trait), 1px hairlines, system font stack
+(no web font download for a self-hosted app), tabular numbers for times and counts.
+No indigo/violet, gradients, glass, or emoji in UI chrome.
 
-- Spacing and type scale: tighter padding, fewer giant headings, less all-caps monospace
-  (keep it for labels and metadata, not body text).
-- `Button` (primary/secondary/danger, one size + small), `Input`/`Select`/`Checkbox`,
-  `Section` (titled panel), `StatusBadge`, `EmptyState`, `ErrorBanner`.
-- Keep Tailwind. No component library; just a few small components in
-  `frontend/src/components/ui/`.
+## Phases
 
-## 3. Downloads page
+Each phase ships on its own and is checked at 390px and 1440px.
 
-`frontend/src/pages/DownloadsPage.tsx` is dense and hard to scan. Restructure into:
+1. **Kit and shell.** ✅ `components/ui` follows the rules above (Button, Section/Row,
+   Select, Menu, Drawer). Header loses the red border; Shelf logo and favicon. Config is
+   now Manage (`/manage`, `/configure` redirects), at the bottom of the rail.
+2. **Manage.** ✅ One column of row groups: Folders, Scanning, Missing info, Appearance,
+   Reset. "Scan now" at the top, full rescan in its ⋯ menu. Auto-scan is a select that
+   saves on change. Scan history and reset open in drawers.
+3. **Downloads.** ✅ One paste box that works out whether the link is a channel,
+   playlist or video. Running job on top; sources as rows (run button and ⋯ menu);
+   history in a drawer. Schedule, cookies, yt-dlp and import sit behind the settings
+   button.
+4. **Watch.** ✅ Description as a plain block with the date. Older/newer as arrow
+   buttons by the channel. One "More from <channel>" list: the related endpoint only
+   returns the same channel, so a second "Related" tab would repeat it.
+5. **Library pages.** ✅ Cards without borders, sentence-case headings, channel page
+   sort as tabs (Latest / A–Z / Longest), Channels page as an avatar grid.
+6. **First run and states.** ✅ With no videos, Home shows an "Add a folder" button.
+7. **Branding and README.** Logo, favicon, screenshots, short README rewrite.
 
-- Header row: status summary (running/queued/next scheduled run) + "Run all".
-- Sources as a compact table/list (name, type, quality, destination, last result,
-  actions), with add/edit in a drawer or inline panel instead of a long form.
-- Activity: the active run on top with progress; history below, compact.
-- Setup tucked into collapsible sections: schedule, cookies, tools, one-off URL, import.
+## Found while reviewing
 
-## 4. Config page
-
-Same treatment: group into clear sections (Libraries, Scanning, Metadata & images,
-Liked order, Danger zone), consistent forms, less vertical sprawl.
-
-## 5. General UX and accessibility
-
-- Consistent loading (skeletons that match final layout size), empty, and error states.
-- Keyboard: visible focus rings, logical tab order, Escape closes panels.
-- Labels on all controls, sufficient contrast for zinc-on-black text, `aria-live` for
-  scan/download progress.
-- Check every page at phone width and on a large desktop.
-
-## Verification for each phase
-
-- `cd frontend && pnpm build` passes.
-- Screenshots before/after at ~390px and ~1440px wide.
-- Watch page: no layout jump while a video loads; title visible on a 1080p screen.
-- Run the app with real data (`make dev`, or the Docker test setup on port 3002).
-
-## Kickoff prompt for the next session
-
-> Read docs/UI_PLAN.md. Start with phase 1 (Watch page). Show me before/after
-> screenshots, then continue phase by phase, checking with me between phases.
+- ✅ A scan cut off by a server stop stayed "Running" forever. Startup now marks those
+  failed.
+- The local dev database has NAS `/media/...` paths, so thumbnails and playback fail
+  locally. Use a small fixture library for screenshots.

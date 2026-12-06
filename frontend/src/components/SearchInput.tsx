@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { plural } from '../utils/format';
 import { useNavigate } from 'react-router-dom';
 import { searchAutocomplete, getChannelAvatarUrl } from '../lib/api';
 
@@ -171,7 +172,7 @@ export function SearchInput() {
   return (
     <div className="relative w-full max-w-2xl">
       {/* Input */}
-      <div className="flex h-10 items-center border-2 border-zinc-800 bg-zinc-900 px-3 transition-colors focus-within:border-red-600">
+      <div className="flex h-10 items-center border border-zinc-800 bg-zinc-950 px-3 transition-colors focus-within:border-accent">
         <input
           ref={inputRef}
           type="text"
@@ -179,12 +180,12 @@ export function SearchInput() {
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={handleInputFocus}
-          placeholder="Search videos and channels..."
+          placeholder="Search"
           className="min-w-0 flex-1 bg-transparent text-sm placeholder-zinc-500 outline-none"
           aria-label="Search videos and channels"
         />
         {isLoading ? (
-          <div className="w-5 h-5 border-2 border-zinc-600 border-t-red-600 rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-zinc-600 border-t-accent rounded-full animate-spin" />
         ) : (
           <svg
             className="w-5 h-5 text-zinc-600"
@@ -206,12 +207,12 @@ export function SearchInput() {
       {isOpen && results && (results.channels.length > 0 || results.videos.length > 0) && (
         <div
           ref={dropdownRef}
-          className="absolute top-full left-0 right-0 mt-2 bg-zinc-900 border-2 border-zinc-800 shadow-xl max-h-96 overflow-y-auto z-50"
+          className="absolute top-full left-0 right-0 mt-2 bg-zinc-900 border border-zinc-700 shadow-xl shadow-black/50 max-h-96 overflow-y-auto z-50"
         >
           {/* Channels Section */}
           {results.channels.length > 0 && (
             <div>
-              <div className="px-4 py-2 bg-zinc-800 text-xs font-bold text-zinc-400 uppercase tracking-wider">
+              <div className="px-4 py-2 bg-zinc-800 text-xs font-semibold text-zinc-400">
                 🔍 CHANNELS
               </div>
               {results.channels.map((channel, index) => {
@@ -223,7 +224,7 @@ export function SearchInput() {
                     key={channel.uploaderId}
                     onClick={() => handleResultClick('channel', channel)}
                     className={`w-full px-4 py-3 text-left hover:bg-zinc-800 transition-colors border-b border-zinc-800 ${
-                      isSelected ? 'bg-red-600' : ''
+                      isSelected ? 'bg-zinc-800' : ''
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -242,7 +243,7 @@ export function SearchInput() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-bold text-sm truncate">{channel.name}</div>
-                        <div className="text-xs text-zinc-400 font-mono">{channel.videoCount} videos</div>
+                        <div className="text-xs text-zinc-400 tabular-nums">{plural(channel.videoCount, 'video')}</div>
                       </div>
                     </div>
                   </button>
@@ -254,7 +255,7 @@ export function SearchInput() {
           {/* Videos Section */}
           {results.videos.length > 0 && (
             <div>
-              <div className="px-4 py-2 bg-zinc-800 text-xs font-bold text-zinc-400 uppercase tracking-wider">
+              <div className="px-4 py-2 bg-zinc-800 text-xs font-semibold text-zinc-400">
                 🔍 VIDEOS
               </div>
               {results.videos.map((video, index) => {
@@ -266,7 +267,7 @@ export function SearchInput() {
                     key={video.videoId}
                     onClick={() => handleResultClick('video', video)}
                     className={`w-full px-4 py-3 text-left hover:bg-zinc-800 transition-colors border-b border-zinc-800 ${
-                      isSelected ? 'bg-red-600' : ''
+                      isSelected ? 'bg-zinc-800' : ''
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -277,7 +278,7 @@ export function SearchInput() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-bold text-sm truncate">{video.title}</div>
-                        <div className="text-xs text-zinc-400 font-mono">
+                        <div className="text-xs text-zinc-400 tabular-nums">
                           {video.uploader && <span>{video.uploader} • </span>}
                           {video.uploadDate && <span>{video.uploadDate} • </span>}
                           {video.durationSeconds && <span>{formatDuration(video.durationSeconds)}</span>}
@@ -298,7 +299,7 @@ export function SearchInput() {
                 setIsOpen(false);
                 inputRef.current?.blur();
               }}
-              className="w-full px-4 py-3 text-center text-sm font-bold text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors border-t border-zinc-800"
+              className="w-full px-4 py-3 text-center text-sm font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors border-t border-zinc-800"
             >
               View all results for "{query}"
             </button>
@@ -310,9 +311,9 @@ export function SearchInput() {
       {isOpen && results && results.channels.length === 0 && results.videos.length === 0 && !isLoading && query.length >= 2 && (
         <div
           ref={dropdownRef}
-          className="absolute top-full left-0 right-0 mt-2 bg-zinc-900 border-2 border-zinc-800 shadow-xl z-50"
+          className="absolute top-full left-0 right-0 mt-2 bg-zinc-900 border border-zinc-700 shadow-xl shadow-black/50 z-50"
         >
-          <div className="px-4 py-6 text-center text-zinc-500 font-mono">
+          <div className="px-4 py-6 text-center text-sm text-zinc-500">
             No results found for "{query}"
           </div>
         </div>

@@ -3,6 +3,7 @@
 // ============================================
 
 import { FastifyPluginAsync } from "fastify";
+import { readdir } from "fs/promises";
 import {
 	loadConfig,
 	updateConfig,
@@ -146,6 +147,19 @@ const configRoutes: FastifyPluginAsync = async (fastify) => {
 				error: "Failed to import liked order",
 				message: String(error),
 			});
+		}
+	});
+
+	// GET /api/config/check-path?path=… — lets the folder form catch typos before saving.
+	fastify.get("/check-path", async (request) => {
+		const path = String((request.query as { path?: string }).path ?? "");
+		if (!path.startsWith("/")) return { ok: false, error: "Use a full path, starting with /" };
+		try {
+			const entries = await readdir(path, { withFileTypes: true });
+			return { ok: true, folders: entries.filter((e) => e.isDirectory() && !e.name.startsWith(".")).length };
+		} catch (error: any) {
+			const reason = error.code === "ENOENT" ? "doesn't exist" : error.code === "ENOTDIR" ? "isn't a folder" : "can't be read";
+			return { ok: false, error: `${path} ${reason}` };
 		}
 	});
 

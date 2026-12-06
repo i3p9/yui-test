@@ -1,9 +1,9 @@
 export const mediaTypeHumanReadable = (mediaType: string) => {
 	switch (mediaType) {
 		case "channel_archive":
-			return "Channel Archive";
+			return "Channels";
 		case "liked_videos":
-			return "Liked Videos";
+			return "Liked videos";
 		default:
 			return mediaType;
 	}

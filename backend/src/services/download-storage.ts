@@ -72,7 +72,7 @@ export async function destination(snapshot: Pick<DownloadSnapshot, 'libraryPath'
     root = await realpath(lib.path);
     if (!(await stat(root)).isDirectory()) throw new Error('Not a directory');
     await access(root, constants.R_OK | (writable ? constants.W_OK : 0));
-  } catch { throw new DownloadError('Destination must be an existing, readable and writable library directory', 409); }
+  } catch { throw new DownloadError(`Can't write to ${lib.path}: the folder must exist and be writable`, 409); }
   return root;
 }
 export async function snapshotLibrary(libraryPath: string) {

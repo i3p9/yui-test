@@ -1,4 +1,6 @@
 import { VideoCard, VideoCardSkeleton, type VideoCardData } from './VideoCard'
+import { Link } from 'react-router-dom'
+import { plural } from '../utils/format'
 import { EmptyState, Spinner } from './ui'
 
 interface VideoGridProps {
@@ -21,7 +23,7 @@ export function VideoGrid({ videos, progress, hideChannel, loading }: VideoGridP
         title="No videos"
         icon={<svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3c-1.11 0-2 .89-2 2v12c0 1.1.89 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.11-.9-2-2-2zm0 14H3V5h18v12zm-5-6l-7 4V7z" /></svg>}
       >
-        Add a library in Config and run a scan.
+        <Link to="/manage" className="inline-flex h-9 items-center bg-accent px-4 font-medium text-on-accent hover:brightness-110">Add a folder</Link>
       </EmptyState>
     )
   }
@@ -39,5 +41,5 @@ export function FeedFooter({ loading, hasMore, count }: { loading: boolean; hasM
   if (count === 0) return null
   if (loading) return <Spinner />
   if (hasMore) return null
-  return <p className="py-10 text-center font-mono text-[11px] uppercase tracking-widest text-zinc-600">End · {count} videos</p>
+  return <p className="py-10 text-center text-sm text-zinc-600">{plural(count, 'video')}</p>
 }

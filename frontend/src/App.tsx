@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
@@ -7,7 +7,7 @@ import { ChannelVideosPage } from './pages/ChannelVideosPage'
 import { LikedVideosPage } from './pages/LikedVideosPage'
 import { WatchPage } from './pages/WatchPage'
 import { DownloadsPage } from './pages/DownloadsPage'
-import { ConfigurePage } from './pages/ConfigurePage'
+import { ManagePage } from './pages/ManagePage'
 import { SearchPage } from './pages/SearchPage'
 import { LoginPage } from './pages/LoginPage'
 import { getAuthStatus, login as apiLogin } from './lib/api'
@@ -79,7 +79,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   if (checking) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin" />
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-700 border-t-accent" />
       </div>
     )
   }
@@ -110,7 +110,8 @@ function App() {
                   <Route path="/search" element={<SearchPage />} />
                   <Route path="/watch/:videoId" element={<WatchPage />} />
                   <Route path="/downloads" element={<DownloadsPage />} />
-                  <Route path="/configure" element={<ConfigurePage />} />
+                  <Route path="/manage" element={<ManagePage />} />
+                  <Route path="/configure" element={<Navigate to="/manage" replace />} />
                 </Routes>
               </Layout>
             }

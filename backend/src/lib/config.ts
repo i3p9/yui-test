@@ -106,18 +106,13 @@ export async function loadConfig(): Promise<Config> {
 		const configFile = await readFile(configPath, "utf-8");
 		const configData = JSON.parse(configFile);
 
-		// Add defaults for new fields (backward compatibility)
-		if (!configData.metadataDir) {
-			configData.metadataDir = ".metadata";
-		}
-		if (!configData.scanOptions.fetchMetadata) {
-			configData.scanOptions.fetchMetadata = false;
-		}
-		if (!configData.scanOptions.metadataConcurrency) {
-			configData.scanOptions.metadataConcurrency = 2;
-		}
-
-		const validated = ConfigSchema.parse(configData);
+		// Fill in anything the file leaves out, so a hand-written config can be as short as { "libraries": [] }.
+		const defaults = getDefaultConfig();
+		const validated = ConfigSchema.parse({
+			...defaults,
+			...configData,
+			scanOptions: { ...defaults.scanOptions, ...configData.scanOptions },
+		});
 
 		cachedConfig = validated as Config;
 		return cachedConfig;

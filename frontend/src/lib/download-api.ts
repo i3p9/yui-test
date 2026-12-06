@@ -40,6 +40,7 @@ export const downloads = {
   runs: (page = 1) => fetchAPI<RunsResponse>(`/downloads/runs?page=${page}`),
   action: (id: string, action: 'cancel' | 'retry' | 'retry-scan') => request(`/runs/${id}/${action}`, 'POST'),
   log: (id: string) => fetchAPI<{ content: string }>(`/downloads/runs/${id}/log`),
+  archive: () => fetchAPI<{ count: number; content: string }>('/downloads/archive'),
   cookies: () => fetchAPI<{ present: boolean; modifiedAt: string | null }>('/downloads/cookies'),
   uploadCookies: (content: string) => request('/cookies', 'PUT', { content }),
   deleteCookies: () => request('/cookies', 'DELETE'),

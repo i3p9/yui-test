@@ -4,7 +4,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { downloadService } from '../services/download-service.js';
 import { DownloadError } from '../services/download-validation.js';
-import { cookieStatus, deleteCookies, runDirectory, writeCookies } from '../services/download-storage.js';
+import { archiveText, cookieStatus, deleteCookies, readArchive, runDirectory, writeCookies } from '../services/download-storage.js';
 import { applyImport, previewImport } from '../services/download-import.js';
 import { redact, toolStatus } from '../services/yt-dlp-runner.js';
 
@@ -31,6 +31,7 @@ const downloads: FastifyPluginAsync = async app => {
   app.get('/settings', () => downloadService.settings());
   app.put('/settings', request => downloadService.saveSettings(request.body));
   app.get('/sources', () => downloadService.sources());
+  app.get('/archive', async () => { const ids = await readArchive(); return { count: ids.size, content: archiveText(ids) }; });
   app.post('/sources', async (request, reply) => reply.code(201).send(await downloadService.saveSource(request.body)));
   app.patch('/sources/:id', request => downloadService.saveSource(request.body, id(request.params)));
   app.delete('/sources/:id', request => downloadService.removeSource(id(request.params)));

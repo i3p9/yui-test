@@ -20,37 +20,68 @@
   /* Slightly deeper, less neon red for large fills */
   --color-red-600: #d4282d;
   --color-red-500: #e5484d;
+  /* User-picked accent (Manage → Appearance); red is the default. */
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
 }
 
-body { background: var(--color-black); color: var(--color-white); }
+/* Light theme flips the same variables, so every class above follows it. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-black: #ffffff;
+  --color-white: #0f0f10;
+  --color-zinc-950: #f7f7f8;
+  --color-zinc-900: #efeff1;
+  --color-zinc-800: #e1e1e5;
+  --color-zinc-700: #cdcdd3;
+  --color-zinc-600: #9b9ba4;
+  --color-zinc-500: #6c6c76;
+  --color-zinc-400: #52525b;
+  --color-zinc-300: #3a3a41;
+  --color-zinc-200: #26262b;
+  --color-zinc-100: #18181b;
+  --color-red-400: #c62828;
+  --color-red-300: #b42318;
+  --color-red-200: #912018;
+  --color-red-950: #fdecec;
+  --color-red-900: #f3c1c1;
+  --color-red-700: #e08b8b;
+  --color-emerald-400: #0f7a4f;
+  --color-amber-400: #9a5b00;
+}
+:root { color-scheme: dark; }
 
-/* Custom Plyr theming for brutalist design */
+:root { --accent: #d4282d; --on-accent: #ffffff; }
+:root[data-accent="amber"] { --accent: #f5a524; --on-accent: #17120a; }
+:root[data-accent="green"] { --accent: #3fb37f; --on-accent: #0b1a12; }
+
+body {
+  background: var(--color-black);
+  color: var(--color-white);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+}
+
+/* Plyr follows the accent */
 :root {
-  --plyr-color-main: #d4282d; /* red-600 */
+  --plyr-color-main: var(--accent);
   --plyr-video-background: #000000;
-  --plyr-menu-background: #18181b; /* zinc-900 */
-  --plyr-menu-color: #ffffff;
+  --plyr-menu-background: #1b1b1f;
+  --plyr-menu-color: #ececf0;
   --plyr-control-icon-size: 20px;
   --plyr-control-spacing: 12px;
-  --plyr-font-family: ui-monospace, monospace;
+  --plyr-font-family: inherit;
 }
 
-.plyr {
-  --plyr-color-main: #d4282d;
-}
+.plyr { --plyr-color-main: var(--accent); }
 
 .plyr__controls {
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent);
-  font-family: ui-monospace, monospace;
-}
-
-.plyr__control:hover {
-  background: #d4282d;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+  font-variant-numeric: tabular-nums;
 }
 
 .plyr__menu__container {
-  background: #18181b;
-  border: 2px solid #27272a;
+  background: #1b1b1f;
+  border: 1px solid #2a2a30;
 }
 
 .plyr__progress__buffer {
@@ -58,12 +89,12 @@ body { background: var(--color-black); color: var(--color-white); }
 }
 
 .plyr--full-ui input[type="range"] {
-  color: #d4282d;
+  color: var(--accent);
 }
 
 /* One visible focus ring for keyboard users everywhere. */
 :focus-visible {
-  outline: 2px solid #ef4444; /* red-500 */
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -90,16 +121,16 @@ body { background: var(--color-black); color: var(--color-white); }
 }
 
 ::-webkit-scrollbar-track {
-  background: #18181b;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border: 2px solid #18181b;
+  background: var(--color-zinc-800);
+  border: 3px solid var(--color-black);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: var(--color-zinc-700);
 }
 
 /* Line clamp utilities */

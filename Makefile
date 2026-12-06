@@ -16,7 +16,7 @@ dev: ## Start development servers (backend + frontend)
 	@make -j2 dev-backend dev-frontend
 
 dev-backend: ## Start backend dev server
-	cd backend && pnpm dev
+	cd backend && pnpm prisma migrate deploy && pnpm dev
 
 dev-frontend: ## Start frontend dev server
 	cd frontend && pnpm dev

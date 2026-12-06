@@ -12,7 +12,7 @@ const SearchIcon = () => (
 	</svg>
 );
 
-const subheading = "mb-3 flex items-baseline gap-2 text-sm font-bold uppercase tracking-wide";
+const subheading = "mb-3 flex items-baseline gap-2 text-lg font-semibold";
 
 interface SearchResults {
 	query: string;
@@ -157,16 +157,16 @@ export function SearchPage() {
 					results &&
 					!loading &&
 					tabs.map((t) => (
-						<Button
+						<button
 							key={t.key}
-							size='sm'
-							variant={type === t.key ? "primary" : "secondary"}
+							type='button'
 							aria-pressed={type === t.key}
 							onClick={() => handleTypeChange(t.key)}
+							className={`inline-flex h-8 items-center gap-1.5 px-3 text-sm font-medium transition-colors ${type === t.key ? "bg-white text-black" : "bg-zinc-800 text-zinc-100 hover:bg-zinc-700"}`}
 						>
 							{t.label}
-							<span className='font-mono opacity-70'>{t.count}</span>
-						</Button>
+							<span className='tabular-nums opacity-60'>{t.count}</span>
+						</button>
 					))
 				}
 			/>
@@ -181,7 +181,7 @@ export function SearchPage() {
 							<section>
 								<h2 className={subheading}>
 									Channels
-									<span className='font-mono text-xs font-normal text-zinc-500'>
+									<span className='tabular-nums text-xs font-normal text-zinc-500'>
 										{results.results.channels.total}
 									</span>
 								</h2>
@@ -198,7 +198,7 @@ export function SearchPage() {
 							<section>
 								<h2 className={subheading}>
 									Videos
-									<span className='font-mono text-xs font-normal text-zinc-500'>
+									<span className='tabular-nums text-xs font-normal text-zinc-500'>
 										{results.results.videos.total}
 									</span>
 								</h2>
@@ -213,7 +213,7 @@ export function SearchPage() {
 										>
 											Prev
 										</Button>
-										<span className='font-mono text-xs text-zinc-400'>
+										<span className='tabular-nums text-xs text-zinc-400'>
 											{pagination.page} / {pagination.pages}
 										</span>
 										<Button

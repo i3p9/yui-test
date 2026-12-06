@@ -85,6 +85,8 @@ export const getHealth = () => fetchAPI<HealthResponse>("/health");
 
 // Config
 export const getConfig = () => fetchAPI<Config>("/config");
+export const checkPath = (path: string) =>
+	fetchAPI<{ ok: true; folders: number } | { ok: false; error: string }>(`/config/check-path?path=${encodeURIComponent(path)}`);
 export const getLibraries = () =>
 	fetchAPI<Library[]>("/config/libraries");
 export const updateConfig = (config: Config) =>

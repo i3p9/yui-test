@@ -6,15 +6,16 @@ import { VideoCard, type VideoCardData } from '../components/VideoCard'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { Page, ErrorBanner } from '../components/ui'
+import { Welcome } from '../components/Welcome'
 import type { Channel } from '../types'
 
-const heading = 'mb-3 text-sm font-bold uppercase tracking-wide'
+const heading = 'mb-3 text-lg font-semibold'
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`h-8 flex-shrink-0 whitespace-nowrap border-2 px-3 text-sm font-semibold transition-colors ${
-        active ? 'border-white bg-white text-black' : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-600'}`}>
+      className={`h-8 flex-shrink-0 whitespace-nowrap px-3 text-sm font-medium transition-colors ${
+        active ? 'bg-white text-black' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700'}`}>
       {children}
     </button>
   )
@@ -33,12 +34,13 @@ export function HomePage() {
   const [hasMore, setHasMore] = useState(false)
   const request = useRef(0)
 
-  useEffect(() => {
+  const loadChannels = () => {
     getChannels()
       .then((r) => setChannels([...r.channels].sort((a, b) => (b.lastUploadDate ?? '').localeCompare(a.lastUploadDate ?? ''))))
       .catch(() => {})
     getContinueWatching(12).then((r) => setResume(r.items)).catch(() => {})
-  }, [])
+  }
+  useEffect(loadChannels, [])
 
   // Switching the channel filter starts the list over.
   useEffect(() => { setVideos([]); setPage(1) }, [channelId])
@@ -66,6 +68,10 @@ export function HomePage() {
   const selectChannel = (id: string | null) => setParams(id ? { channel: id } : {}, { replace: false })
   const selected = channels.find((c) => c.uploaderId === channelId)
 
+  if (!channelId && !loading && !error && videos.length === 0) {
+    return <Page><Welcome onReady={() => { loadChannels(); void loadVideos() }} /></Page>
+  }
+
   return (
     <Page>
       {channels.length > 1 && (
@@ -91,7 +97,7 @@ export function HomePage() {
       )}
 
       <section aria-labelledby="latest-title">
-        <h2 id="latest-title" className={heading}>{selected ? selected.name : 'Latest uploads'}</h2>
+        <h2 id="latest-title" className={heading}>{selected ? selected.name : 'Latest'}</h2>
         {error ? (
           <ErrorBanner onRetry={loadVideos}>{error}</ErrorBanner>
         ) : (

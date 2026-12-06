@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, importLikedOrder,
+  startChannelImageDownload, startMetadataFetch, type LikedOrderStatus,
+} from '../lib/api'
+import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
+import { Button, Checkbox, Row, Section } from './ui'
+
+const err = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
+const Missing = ({ n }: { n: number }) =>
+  n ? <span className="text-sm text-amber-400 tabular-nums">{n.toLocaleString()} missing</span> : <span className="text-sm text-zinc-500">Complete</span>
+
+export function MissingInfoSection() {
+  return (
+    <Section title="Missing info">
+      <VideoDetailsRow />
+      <ChannelArtRow />
+      <LikedOrderRow />
+    </Section>
+  )
+}
+
+/** Titles, dates and thumbnails fetched from YouTube for videos without an .info.json. */
+function VideoDetailsRow() {
+  const [stats, setStats] = useState<MetadataStats | null>(null)
+  const [run, setRun] = useState<MetadataFetchStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const running = !!run?.isRunning
+
+  const load = () => getMetadataStats().then(setStats).catch((e) => setError(err(e, 'Could not load')))
+  useEffect(() => { load(); getMetadataFetchStatus().then(setRun).catch(() => {}) }, [])
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => getMetadataFetchStatus().then((s) => { setRun(s); if (!s.isRunning) load() }).catch(() => {}), 1000)
+    return () => clearInterval(timer)
+  }, [running])
+
+  const missing = stats ? stats.incompleteWithVideoId + stats.generatedThumbnailsCount : 0
+  const start = async () => {
+    setError(null)
+    try {
+      // Next to the video when the library allows it, so the details travel with the file.
+      await startMetadataFetch(undefined, stats?.canWriteToLibraries ? 'with_video' : 'app_data')
+      setRun(await getMetadataFetchStatus())
+    } catch (e) { setError(err(e, 'Could not start')) }
+  }
+
+  return (
+    <Row label="Video details" detail={error ? <span className="text-red-400">{error}</span>
+      : running ? `${run.metadataFetched ?? 0} of ${run.metadataTotal ?? 0} fetched${run.metadataFailed ? ` · ${run.metadataFailed} failed` : ''}` : undefined}>
+      {stats && !running && <Missing n={missing} />}
+      <Button onClick={start} disabled={!stats || running || !missing}>{running ? 'Fetching…' : 'Fetch'}</Button>
+    </Row>
+  )
+}
+
+/** Avatars and banners. By default only channels with 5+ videos, so one-off liked uploaders don't flood it. */
+function ChannelArtRow() {
+  const [status, setStatus] = useState<ChannelImageStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  const running = !!status?.isRunning
+
+  const load = () => getChannelImageStatus(all).then(setStatus).catch((e) => setError(err(e, 'Could not load')))
+  useEffect(() => { load() }, [all])
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(load, 1000)
+    return () => clearInterval(timer)
+  }, [running, all])
+
+  const start = async () => {
+    setError(null)
+    try { await startChannelImageDownload(all); load() } catch (e) { setError(err(e, 'Could not start')) }
+  }
+
+  return (
+    <Row label="Channel avatars and banners" detail={error ? <span className="text-red-400">{error}</span>
+      : running ? `${status.processed} of ${status.totalEligible}${status.currentChannel ? ` · ${status.currentChannel}` : ''}`
+      : <Checkbox className="mt-1.5 text-xs! text-zinc-400!" label="Include channels with under 5 videos" checked={all} onChange={(e) => setAll(e.target.checked)} />}>
+      {status && !running && <Missing n={status.missingEither} />}
+      <Button onClick={start} disabled={!status || running || !status.missingEither}>{running ? 'Downloading…' : 'Download'}</Button>
+    </Row>
+  )
+}
+
+/** YouTube doesn't expose like dates; a "serial video_id" file per line (1 = oldest) restores the order. */
+function LikedOrderRow() {
+  const [status, setStatus] = useState<LikedOrderStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
+  const file = useRef<HTMLInputElement>(null)
+
+  useEffect(() => { getLikedOrderStatus().then(setStatus).catch(() => {}) }, [])
+
+  const importFile = async (f: File | undefined) => {
+    if (!f) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const r = await importLikedOrder(await f.text())
+      setMessage({ text: `${r.updated} sorted${r.notFound ? ` · ${r.notFound} not in library` : ''}` })
+      setStatus(await getLikedOrderStatus())
+    } catch (e) { setMessage({ text: err(e, 'Import failed'), bad: true }) } finally { setBusy(false) }
+  }
+
+  const summary = !status ? null : status.isImported
+    ? <span className="text-sm text-zinc-400 tabular-nums">{status.withOrder.toLocaleString()} of {status.totalLiked.toLocaleString()} sorted</span>
+    : <span className="text-sm text-zinc-500">Not imported</span>
+
+  return (
+    <Row label="Liked order" detail={message && <span className={message.bad ? 'text-red-400' : 'text-emerald-400'}>{message.text}</span>}>
+      {summary}
+      <input ref={file} type="file" accept=".txt,text/plain" className="hidden" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = '' }} />
+      <Button onClick={() => file.current?.click()} disabled={busy} title="A .txt file with one “serial video_id” per line, 1 = oldest like">
+        {busy ? 'Importing…' : status?.isImported ? 'Replace file' : 'Import file'}
+      </Button>
+    </Row>
+  )
+}

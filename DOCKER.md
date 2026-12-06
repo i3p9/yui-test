@@ -171,7 +171,7 @@ On startup, the entrypoint script checks:
 ```
 
 Metadata fetching can be triggered:
-- **Manually**: From the Config page UI, click "Fetch Missing Metadata"
+- **Manually**: On the Manage page, click **Fetch** next to "Video details"
 - **During scans**: Enable `fetchMetadata: true` in config.json
 
 What gets fetched:
