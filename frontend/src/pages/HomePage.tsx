@@ -6,6 +6,7 @@ import { VideoCard, type VideoCardData } from '../components/VideoCard'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { Page, ErrorBanner } from '../components/ui'
+import { Welcome } from '../components/Welcome'
 import type { Channel } from '../types'
 
 const heading = 'mb-3 text-lg font-semibold'
@@ -33,12 +34,13 @@ export function HomePage() {
   const [hasMore, setHasMore] = useState(false)
   const request = useRef(0)
 
-  useEffect(() => {
+  const loadChannels = () => {
     getChannels()
       .then((r) => setChannels([...r.channels].sort((a, b) => (b.lastUploadDate ?? '').localeCompare(a.lastUploadDate ?? ''))))
       .catch(() => {})
     getContinueWatching(12).then((r) => setResume(r.items)).catch(() => {})
-  }, [])
+  }
+  useEffect(loadChannels, [])
 
   // Switching the channel filter starts the list over.
   useEffect(() => { setVideos([]); setPage(1) }, [channelId])
@@ -65,6 +67,10 @@ export function HomePage() {
   const sentinelRef = useInfiniteScroll(() => setPage((p) => p + 1), !loading && hasMore)
   const selectChannel = (id: string | null) => setParams(id ? { channel: id } : {}, { replace: false })
   const selected = channels.find((c) => c.uploaderId === channelId)
+
+  if (!channelId && !loading && !error && videos.length === 0) {
+    return <Page><Welcome onReady={() => { loadChannels(); void loadVideos() }} /></Page>
+  }
 
   return (
     <Page>

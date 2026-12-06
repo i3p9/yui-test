@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getConfig, updateConfig } from '../lib/api'
+import { checkPath, getConfig, updateConfig } from '../lib/api'
 import type { Config, Library } from '../types'
 import { Button, Checkbox, Drawer, ErrorBanner, Field, Input, Menu, Row, Section, Select } from './ui'
 
@@ -45,6 +45,8 @@ export function LibraryManager({ onChange }: { onChange?: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!config || editing === null) return
+    const check = await checkPath(form.path).catch(() => null)
+    if (check && !check.ok) { setError(check.error); return }
     const libraries = editing === -1 ? [...config.libraries, form] : config.libraries.map((lib, i) => (i === editing ? form : lib))
     if (await save(libraries)) setEditing(null)
   }
@@ -76,6 +78,7 @@ export function LibraryManager({ onChange }: { onChange?: () => void }) {
       {editing !== null && (
         <Drawer title={editing === -1 ? 'Add folder' : 'Edit folder'} onClose={close}>
           <form className="space-y-4" onSubmit={submit}>
+            {error && <ErrorBanner>{error}</ErrorBanner>}
             <Field label="Path on the server" hint={editing === -1 ? 'With Docker, the path inside the container, e.g. /media/channels' : undefined}>
               <Input autoFocus required className="font-mono" value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value })} placeholder="/media/channels" />
             </Field>
