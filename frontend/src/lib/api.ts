@@ -273,6 +273,9 @@ export const updateWatchProgress = (
 export const getWatchProgress = (videoId: string) =>
 	fetchAPI<{ progress: any | null }>(`/progress/${videoId}`);
 
+export const clearWatchProgress = (videoId: string) =>
+	fetchAPI<{ success: boolean }>(`/progress/${videoId}`, { method: "DELETE" });
+
 /** Recently watched, unfinished videos with percent watched. */
 export const getContinueWatching = (limit = 12) =>
 	fetchAPI<{ items: { video: any; percent: number }[] }>(`/progress?limit=${limit}`);
