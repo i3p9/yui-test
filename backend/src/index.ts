@@ -172,22 +172,23 @@ const start = async () => {
 		}
 		await scanScheduler.start();
 
+		const port = Number(process.env.PORT) || 3001;
 		await fastify.listen({
-			port: 3001,
+			port,
 			host: "0.0.0.0",
 		});
 
 		console.log("🚀 Backend server is running!");
 		console.log("📍 API Endpoints:");
-		console.log("   Health:   http://localhost:3001/api/health");
-		console.log("   Scan:     http://localhost:3001/api/scan");
-		console.log("   Config:   http://localhost:3001/api/config");
-		console.log("   Videos:   http://localhost:3001/api/videos");
-		console.log("   Library:  http://localhost:3001/api/library");
-		console.log("   Stream:   http://localhost:3001/api/stream");
-		console.log("   Progress: http://localhost:3001/api/progress");
-		console.log("   Metadata: http://localhost:3001/api/metadata");
-		console.log("   Search:   http://localhost:3001/api/search");
+		console.log(`   Health:   http://localhost:${port}/api/health`);
+		console.log(`   Scan:     http://localhost:${port}/api/scan`);
+		console.log(`   Config:   http://localhost:${port}/api/config`);
+		console.log(`   Videos:   http://localhost:${port}/api/videos`);
+		console.log(`   Library:  http://localhost:${port}/api/library`);
+		console.log(`   Stream:   http://localhost:${port}/api/stream`);
+		console.log(`   Progress: http://localhost:${port}/api/progress`);
+		console.log(`   Metadata: http://localhost:${port}/api/metadata`);
+		console.log(`   Search:   http://localhost:${port}/api/search`);
 	} catch (err) {
 		fastify.log.error(err);
 		process.exit(1);
