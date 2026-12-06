@@ -313,7 +313,7 @@ function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSet
         </label>
         {cookies?.present && <Menu label="Cookie options" items={[{ label: 'Remove cookies', danger: true, onSelect: () => run(async () => { await downloads.deleteCookies(); setCookies(await downloads.cookies()); }) }]} />}
       </Row>
-      <Row label="yt-dlp" detail={tools && `ffmpeg ${tools.ffmpeg ?? 'missing'} · Node ${tools.node}`}>
+      <Row label="yt-dlp" detail={tools && `ffmpeg ${tools.ffmpeg?.match(/version (\S+)/)?.[1] ?? tools.ffmpeg ?? 'missing'} · Node ${tools.node}`}>
         {tools && <StatusBadge tone={tools.ready ? 'success' : 'error'}>{tools.ytDlp ?? 'Missing'}</StatusBadge>}
         <Button variant="ghost" disabled={busy} onClick={() => run(async () => setTools(await downloads.tools()))}>Check</Button>
       </Row>

@@ -100,7 +100,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   })
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cx(control, 'h-8 w-auto cursor-pointer bg-zinc-900 pr-7', className)} />
+  return <select {...props} className={cx(control.replace('w-full ', ''), 'h-8 cursor-pointer bg-zinc-900 pr-7', className)} />
 }
 
 export function Checkbox({ label: text, className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: ReactNode }) {

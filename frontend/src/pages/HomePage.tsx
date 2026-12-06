@@ -8,13 +8,13 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { Page, ErrorBanner } from '../components/ui'
 import type { Channel } from '../types'
 
-const heading = 'mb-3 text-sm font-bold uppercase tracking-wide'
+const heading = 'mb-3 text-lg font-semibold'
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`h-8 flex-shrink-0 whitespace-nowrap border-2 px-3 text-sm font-semibold transition-colors ${
-        active ? 'border-white bg-white text-black' : 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-600'}`}>
+      className={`h-8 flex-shrink-0 whitespace-nowrap px-3 text-sm font-medium transition-colors ${
+        active ? 'bg-white text-black' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700'}`}>
       {children}
     </button>
   )
@@ -91,7 +91,7 @@ export function HomePage() {
       )}
 
       <section aria-labelledby="latest-title">
-        <h2 id="latest-title" className={heading}>{selected ? selected.name : 'Latest uploads'}</h2>
+        <h2 id="latest-title" className={heading}>{selected ? selected.name : 'Latest'}</h2>
         {error ? (
           <ErrorBanner onRetry={loadVideos}>{error}</ErrorBanner>
         ) : (

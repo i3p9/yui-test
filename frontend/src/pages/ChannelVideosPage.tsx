@@ -3,10 +3,11 @@ import { useParams } from 'react-router-dom'
 import { getChannelBannerUrl, getChannelVideos } from '../lib/api'
 import { VideoGrid, FeedFooter } from '../components/VideoGrid'
 import { ChannelAvatar } from '../components/ChannelCard'
-import { Page, PageHeader, Spinner, ErrorBanner, Select } from '../components/ui'
+import { Page, PageHeader, Spinner, ErrorBanner } from '../components/ui'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { Channel } from '../types'
+import { plural } from '../utils/format'
 
 interface Video {
   videoId: string
@@ -19,6 +20,8 @@ interface Video {
   thumbnailSource?: string | null
 }
 
+const SORTS = [['uploadDate', 'Latest'], ['title', 'A–Z'], ['durationSeconds', 'Longest']] as const
+
 export function ChannelVideosPage() {
   const { uploaderId } = useParams<{ uploaderId: string }>()
   const [channel, setChannel] = useState<Channel | null>(null)
@@ -27,7 +30,7 @@ export function ChannelVideosPage() {
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
-  const [sort, setSort] = useState('uploadDate')
+  const [sort, setSort] = useState<string>('uploadDate')
 
   useEffect(() => {
     if (uploaderId) loadVideos()
@@ -67,7 +70,7 @@ export function ChannelVideosPage() {
   return (
     <Page>
       {channel.bannerPath && (
-        <div className="mb-4 aspect-[6/1] overflow-hidden border-2 border-zinc-800 bg-zinc-950">
+        <div className="mb-5 aspect-[6/1] overflow-hidden bg-zinc-950">
           <img
             src={getChannelBannerUrl(channel.uploaderId)}
             alt=""
@@ -78,24 +81,18 @@ export function ChannelVideosPage() {
 
       <PageHeader
         icon={<ChannelAvatar channelId={channel.uploaderId} hasImage={!!(channel.avatarPath || channel.thumbnailPath)} className="h-9 w-9 md:h-10 md:w-10" />}
-        title={<span className="normal-case">{channel.name}</span>}
-        meta={`${channel.videoCount} videos`}
-        actions={
-          <Select
-            aria-label="Sort videos"
-            className="w-auto"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value)
-              setPage(1) // reset to page 1 — loadVideos will replace the list
-            }}
-          >
-            <option value="uploadDate">Latest</option>
-            <option value="title">Title</option>
-            <option value="durationSeconds">Duration</option>
-          </Select>
-        }
+        title={channel.name}
+        meta={plural(channel.videoCount, 'video')}
       />
+      <div role="tablist" aria-label="Sort videos" className="mb-5 flex gap-2">
+        {SORTS.map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={sort === value}
+            onClick={() => { setSort(value); setPage(1) }} // page 1 replaces the list
+            className={`h-8 px-3 text-sm font-medium transition-colors ${sort === value ? 'bg-white text-black' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
 
       <VideoGrid videos={videos} loading={loading} hideChannel />
       <div ref={sentinelRef} />

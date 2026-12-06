@@ -59,3 +59,6 @@ export function formatElapsed(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60)
   return m ? `${m}m ${s % 60}s` : `${s}s`
 }
+
+/** "1 video", "3,781 videos" */
+export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`

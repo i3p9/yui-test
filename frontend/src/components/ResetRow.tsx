@@ -46,8 +46,8 @@ function ResetDrawer({ onClose, onDone }: { onClose: () => void; onDone: (messag
             sources stay. Scan again afterwards.
           </p>
           <div className="flex flex-col gap-2">
-            <Checkbox label={`Also delete ${stats.thumbnails.count.toLocaleString()} generated thumbnails`} checked={thumbs} onChange={(e) => setThumbs(e.target.checked)} />
-            <Checkbox label={`Also delete ${stats.metadata.count.toLocaleString()} fetched detail files`} checked={metadata} onChange={(e) => setMetadata(e.target.checked)} />
+            {stats.thumbnails.count > 0 && <Checkbox label={`Also delete ${stats.thumbnails.count.toLocaleString()} generated thumbnails`} checked={thumbs} onChange={(e) => setThumbs(e.target.checked)} />}
+            {stats.metadata.count > 0 && <Checkbox label={`Also delete ${stats.metadata.count.toLocaleString()} fetched detail files`} checked={metadata} onChange={(e) => setMetadata(e.target.checked)} />}
           </div>
           <Field label="Type RESET to confirm" className="max-w-xs">
             <Input autoFocus value={confirm} placeholder="RESET" onChange={(e) => setConfirm(e.target.value.toUpperCase())} />

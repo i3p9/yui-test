@@ -197,125 +197,83 @@ export function WatchPage() {
 		);
 	}
 
+	const sameChannel = !!video?.uploader && relatedVideos[0]?.uploader === video.uploader;
+	const navLinks = [
+		{ v: prevVideo, label: "Older video", d: "M15 6l-6 6 6 6" },
+		{ v: nextVideo, label: "Newer video", d: "M9 6l6 6-6 6" },
+	];
 
 	return (
-		<div className='h-full overflow-y-auto lg:flex lg:overflow-hidden bg-black'>
+		<div className='h-full overflow-y-auto lg:flex lg:overflow-hidden'>
 			{/* Main column */}
 			<div className='lg:flex-1 lg:min-w-0 lg:overflow-y-auto'>
 				{/* Player: box is sized before the video is known, so no jump */}
 				<div className='watch-column md:px-6 md:pt-4 md:box-content'>
-					<div ref={playerBox} className='watch-player bg-zinc-950'>
+					<div ref={playerBox} className='watch-player bg-black'>
 						{video && source ? (
-							<Plyr
-								ref={playerRef}
-								source={source}
-								options={PLYR_OPTIONS}
-							/>
+							<Plyr ref={playerRef} source={source} options={PLYR_OPTIONS} />
 						) : (
 							<div className={`w-full h-full ${pulse}`} />
 						)}
 					</div>
 
-					{/* Info */}
-					<div className='px-4 md:px-0 pt-3 pb-6'>
+					<div className='px-4 md:px-0 pt-3 pb-8'>
 						{video ? (
 							<>
-								<h1 className='text-lg md:text-xl font-bold leading-snug text-white line-clamp-2'>
-									{video.title}
-								</h1>
-
-								<div className='mt-2 flex items-center gap-x-3 gap-y-1 flex-wrap text-sm'>
+								<h1 className='text-lg md:text-xl font-semibold leading-snug line-clamp-2'>{video.title}</h1>
+								<div className='mt-3 flex items-center gap-2'>
 									{video.uploader && (
 										<Link
-											to={
-												video.uploaderId
-													? `/channels/${video.uploaderId}`
-													: "#"
-											}
-											className='flex items-center gap-2 font-semibold text-white hover:text-red-500 transition-colors'
+											to={video.uploaderId ? `/channels/${video.uploaderId}` : "#"}
+											className='mr-auto flex min-w-0 items-center gap-2.5 font-semibold hover:text-zinc-300'
 										>
-											{video.uploaderId && (
-												<ChannelAvatar channelId={video.uploaderId} className='h-8 w-8' />
-											)}
-											{video.uploader}
+											{video.uploaderId && <ChannelAvatar channelId={video.uploaderId} className='h-10 w-10' />}
+											<span className='truncate'>{video.uploader}</span>
 										</Link>
 									)}
-									{video.uploadDate && (
-										<span className='text-xs text-zinc-400' title={formatFullDate(video.uploadDate)}>
-											{formatUploadDate(video.uploadDate)}
-										</span>
-									)}
+									{navLinks.map(({ v, label, d }) => v && (
+										<Link key={label} to={`/watch/${v.videoId}`} aria-label={`${label}: ${v.title}`} title={v.title}
+											className='flex h-9 w-9 flex-shrink-0 items-center justify-center border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500 hover:text-white'>
+											<svg className='h-[18px] w-[18px]' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden='true'><path d={d} /></svg>
+										</Link>
+									))}
 								</div>
+
+								{(video.uploadDate || video.description) && (
+									<div className='mt-4 bg-zinc-900 px-3.5 py-3 text-sm leading-relaxed'>
+										{video.uploadDate && <p className='font-semibold'>{formatFullDate(video.uploadDate)}</p>}
+										{video.description && (
+											<>
+												<div className={`mt-1 whitespace-pre-wrap break-words text-zinc-300 ${showFullDescription ? "" : "line-clamp-3"}`}>
+													{video.description}
+												</div>
+												{(video.description.length > 200 || video.description.split("\n").length > 3) && (
+													<button onClick={() => setShowFullDescription(!showFullDescription)} className='mt-1 font-semibold hover:text-zinc-300'>
+														{showFullDescription ? "Show less" : "more"}
+													</button>
+												)}
+											</>
+										)}
+									</div>
+								)}
 							</>
 						) : (
 							<>
 								<div className={`h-6 w-3/4 ${pulse}`} />
 								<div className='mt-3 flex items-center gap-3'>
-									<div className={`w-7 h-7 rounded-full ${pulse}`} />
+									<div className={`w-10 h-10 rounded-full ${pulse}`} />
 									<div className={`h-4 w-32 ${pulse}`} />
-									<div className={`h-3 w-20 ${pulse}`} />
 								</div>
 							</>
-						)}
-
-						{/* Description */}
-						{video?.description && (
-							<div className='mt-4 bg-zinc-950 border-2 border-zinc-800 px-4 py-3'>
-								<div
-									className={`text-sm leading-relaxed text-zinc-300 whitespace-pre-wrap break-words ${
-										!showFullDescription ? "line-clamp-3" : ""
-									}`}
-								>
-									{video.description}
-								</div>
-								{video.description.length > 200 && (
-									<button
-										onClick={() =>
-											setShowFullDescription(!showFullDescription)
-										}
-										className='mt-2 font-mono text-xs font-bold text-red-500 hover:text-red-400'
-									>
-										{showFullDescription ? "SHOW LESS" : "SHOW MORE"}
-									</button>
-								)}
-							</div>
-						)}
-
-						{/* Prev / next */}
-						{(prevVideo || nextVideo) && (
-							<div className='mt-4 grid grid-cols-2 gap-2'>
-								{[
-									{ v: prevVideo, label: "← PREVIOUS", align: "" },
-									{ v: nextVideo, label: "NEXT →", align: "text-right col-start-2" },
-								].map(
-									({ v, label, align }) =>
-										v && (
-											<Link
-												key={label}
-												to={`/watch/${v.videoId}`}
-												className={`${align} bg-zinc-950 border-2 border-zinc-800 hover:border-red-600 px-3 py-2 transition-colors min-w-0`}
-											>
-												<div className='font-mono text-[11px] text-zinc-500'>
-													{label}
-												</div>
-												<div className='text-sm font-semibold text-white truncate'>
-													{v.title}
-												</div>
-											</Link>
-										)
-								)}
-							</div>
 						)}
 					</div>
 				</div>
 			</div>
 
-			{/* Related: below the info on narrow screens, sidebar on lg+ */}
-			<aside className='lg:w-96 lg:flex-shrink-0 lg:overflow-y-auto bg-zinc-950 border-t-4 lg:border-t-0 lg:border-l-4 border-zinc-900'>
-				<div className='p-4'>
-					<h2 className='font-mono text-xs font-bold tracking-widest text-zinc-400 mb-3'>
-						RELATED
-					</h2>
+			{/* More videos: below the info on narrow screens, sidebar on lg+ */}
+			<aside className='lg:w-[25rem] lg:flex-shrink-0 lg:overflow-y-auto border-t border-zinc-800 lg:border-t-0'>
+				<div className='p-4 lg:pl-1'>
+					<h2 className='mb-3 font-semibold'>{sameChannel ? `More from ${video!.uploader}` : "Up next"}</h2>
 					<div className='space-y-3'>
 						{relatedVideos.length === 0 && loading
 							? Array.from({ length: 6 }).map((_, i) => (
@@ -328,49 +286,26 @@ export function WatchPage() {
 									</div>
 							  ))
 							: relatedVideos.map((rv) => (
-									<Link
-										key={rv.videoId}
-										to={`/watch/${rv.videoId}`}
-										className='flex gap-3 group'
-									>
-										<div className='relative w-40 aspect-video bg-zinc-900 border-2 border-zinc-800 group-hover:border-red-600 transition-colors flex-shrink-0 overflow-hidden'>
+									<Link key={rv.videoId} to={`/watch/${rv.videoId}`} className='group flex gap-3'>
+										<div className='relative w-40 aspect-video flex-shrink-0 overflow-hidden bg-zinc-900'>
 											{rv.hasThumbnails || rv.thumbnailPath ? (
-												<img
-													src={getThumbnailUrl(rv.videoId, "small")}
-													alt=''
-													loading='lazy'
-													className='w-full h-full object-cover'
-												/>
+												<img src={getThumbnailUrl(rv.videoId, "small")} alt='' loading='lazy' className='w-full h-full object-cover' />
 											) : (
 												<div className='w-full h-full flex items-center justify-center'>
-													<svg
-														className='w-8 h-8 text-zinc-700'
-														fill='currentColor'
-														viewBox='0 0 24 24'
-													>
-														<path d='M8 5v14l11-7z' />
-													</svg>
+													<svg className='w-8 h-8 text-zinc-700' fill='currentColor' viewBox='0 0 24 24' aria-hidden='true'><path d='M8 5v14l11-7z' /></svg>
 												</div>
 											)}
 											{!!rv.durationSeconds && (
-												<span className='absolute bottom-1 right-1 bg-black/85 px-1 font-mono text-[10px] font-bold'>
+												<span className='absolute bottom-1 right-1 bg-black/85 px-1 text-[11px] font-semibold tabular-nums'>
 													{formatDuration(rv.durationSeconds)}
 												</span>
 											)}
 										</div>
 										<div className='flex-1 min-w-0'>
-											<h3 className='text-sm font-semibold leading-snug line-clamp-2 text-white group-hover:text-red-500 transition-colors'>
-												{rv.title}
-											</h3>
-											{rv.uploader && (
-												<p className='mt-1 text-xs text-zinc-400 truncate'>
-													{rv.uploader}
-												</p>
-											)}
+											<h3 className='text-sm font-medium leading-snug line-clamp-2 group-hover:text-zinc-300'>{rv.title}</h3>
+											{!sameChannel && rv.uploader && <p className='mt-1 text-xs text-zinc-400 truncate'>{rv.uploader}</p>}
 											{rv.uploadDate && (
-												<p className='text-xs text-zinc-500' title={formatFullDate(rv.uploadDate)}>
-													{formatUploadDate(rv.uploadDate)}
-												</p>
+												<p className='mt-0.5 text-xs text-zinc-500' title={formatFullDate(rv.uploadDate)}>{formatUploadDate(rv.uploadDate)}</p>
 											)}
 										</div>
 									</Link>

@@ -9,7 +9,7 @@ import { ScanSection } from '../components/ScanSection'
 import { MissingInfoSection } from '../components/MissingInfoSection'
 import { ResetRow } from '../components/ResetRow'
 import { cx, Page, PageHeader, Row, Section } from '../components/ui'
-import { formatBytes, timeAgo } from '../utils/format'
+import { formatBytes, plural, timeAgo } from '../utils/format'
 
 export function ManagePage() {
   useDocumentTitle('Manage')
@@ -27,7 +27,7 @@ export function ManagePage() {
   const scan = useScanStatus(refresh)
   const lastDone = history.find((s) => s.status !== 'running')
   const meta = stats && [
-    `${stats.totalVideos.toLocaleString()} videos`,
+    plural(stats.totalVideos, 'video'),
     formatBytes(stats.totalSizeBytes),
     lastDone?.endedAt && `scanned ${timeAgo(lastDone.endedAt)}`,
   ].filter(Boolean).join(' · ')

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getChannelAvatarUrl } from '../lib/api'
+import { plural } from '../utils/format'
 
 const PersonIcon = ({ className }: { className?: string }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -24,15 +25,11 @@ export function ChannelCard({ channel }: {
   channel: { uploaderId: string; name: string; videoCount: number; avatarPath?: string | null; thumbnailPath?: string | null; lastUploadDate?: string | null }
 }) {
   return (
-    <Link to={`/channels/${channel.uploaderId}`}
-      className="group flex items-center gap-3 border-2 border-zinc-800 bg-zinc-950 p-3 transition-colors hover:border-red-600">
-      <ChannelAvatar channelId={channel.uploaderId} hasImage={!!(channel.avatarPath || channel.thumbnailPath)} className="h-12 w-12" />
-      <div className="min-w-0">
-        <h3 className="truncate text-sm font-bold transition-colors group-hover:text-red-500">{channel.name}</h3>
-        <p className="mt-0.5 truncate font-mono text-xs text-zinc-500">
-          {channel.videoCount} videos{channel.lastUploadDate ? ` · latest ${channel.lastUploadDate}` : ''}
-        </p>
-      </div>
+    <Link to={`/channels/${channel.uploaderId}`} className="group flex min-w-0 flex-col items-center px-2 py-3 text-center">
+      <ChannelAvatar channelId={channel.uploaderId} hasImage={!!(channel.avatarPath || channel.thumbnailPath)}
+        className="h-24 w-24 transition-opacity group-hover:opacity-85 md:h-28 md:w-28" />
+      <h3 className="mt-3 line-clamp-2 text-sm font-medium leading-snug group-hover:text-zinc-300">{channel.name}</h3>
+      <p className="mt-0.5 text-xs text-zinc-500 tabular-nums">{plural(channel.videoCount, 'video')}</p>
     </Link>
   )
 }
