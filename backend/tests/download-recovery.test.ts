@@ -9,14 +9,11 @@ import { spawnSync, execFileSync } from 'node:child_process';
 for (const point of ['receipt', 'pending', 'rename', 'archive', 'finalized', 'scan-running']) {
   test(`process restart recovers the ${point} checkpoint without duplicate files or archive loss`, async () => {
     const root = await mkdtemp(join(tmpdir(), 'yui-recovery-'));
-    const env = { ...process.env, YUI_TEST_ROOT: root, DATABASE_URL: `file:${join(root, 'test.db')}`,
-      CONFIG_PATH: join(root, 'config.json'), DOWNLOAD_STATE_DIR: join(root, '.downloads'),
+    const env = { ...process.env, YUI_TEST_ROOT: root, DATA_DIR: root,
       YTDLP_PATH: resolve('tests/fixtures/fake-yt-dlp.mjs'), FAKE_YTDLP_MODE: 'success' };
     try {
       await mkdir(join(root, 'library'));
-      await writeFile(env.CONFIG_PATH, JSON.stringify({ libraries: [{ path: join(root, 'library'), name: 'Recovery', mediaType: 'channel_archive', skip: false }],
-        databaseUrl: env.DATABASE_URL, thumbnailDir: join(root, 'thumbs'), metadataDir: join(root, 'metadata'),
-        scanOptions: { parallelism: 1, followSymlinks: false, generateThumbnails: false, thumbnailConcurrency: 1, fetchMetadata: false, metadataConcurrency: 1 } }));
+      await writeFile(join(root, 'config.json'), JSON.stringify({ libraries: [{ path: join(root, 'library'), name: 'Recovery', mediaType: 'channel_archive', skip: false }] }));
       execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env, stdio: 'pipe' });
       const crashed = spawnSync(process.execPath, ['--import', 'tsx', 'tests/fixtures/download-recovery-harness.ts', 'prepare', point], { env, encoding: 'utf8', timeout: 15000 });
       assert.equal(crashed.status, 91, crashed.stderr || crashed.stdout);

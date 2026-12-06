@@ -14,8 +14,5 @@ services:
     ports: !override
       - "3002:3001"
     volumes: !override
-      - ./test-data/config:/config
       - ./test-data/data:/data
-      - ./test-data/thumbnails:/app/.thumbnails
-      - ./test-data/metadata:/app/.metadata
       - ./test-data/media:/media

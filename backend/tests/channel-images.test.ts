@@ -1,3 +1,4 @@
+import { useDataDir } from '../src/lib/paths.js';
 // Channel image downloads run two at a time and still store every image.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -12,15 +13,14 @@ import { ChannelImageDownloader } from '../src/services/channel-image-downloader
 
 test('channel images download two at a time and are stored per channel', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'yui-channel-images-test-'));
-  process.env.DATABASE_URL = `file:${join(dir, 'test.db')}`;
-  process.env.CONFIG_PATH = join(dir, 'config.json');
+  useDataDir(dir);
   process.env.YTDLP_PATH = resolve('tests/fixtures/fake-channel-yt-dlp.mjs');
   process.env.FAKE_CHANNEL_LOG = join(dir, 'runs.log');
   clearConfigCache();
   try {
     execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
     await new MigrationService().runMigrations();
-    await writeFile(process.env.CONFIG_PATH, JSON.stringify({ ...(await loadConfig()), libraries: [], thumbnailDir: join(dir, 'thumbs') }));
+    await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify({ ...(await loadConfig()), libraries: [] }));
     clearConfigCache();
     const prisma = getPrismaClient();
     const ids = Array.from({ length: 5 }, (_, i) => `UC${String(i).padStart(22, '0')}`);

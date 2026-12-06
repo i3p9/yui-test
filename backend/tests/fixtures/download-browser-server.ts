@@ -1,3 +1,4 @@
+import { useDataDir } from '../../src/lib/paths.js';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { execFileSync } from 'node:child_process';
@@ -17,17 +18,13 @@ import { downloadService } from '../../src/services/download-service.js';
 import { MigrationService } from '../../src/services/migration-service.js';
 import { disconnectDatabase } from '../../src/lib/database.js';
 const root = await mkdtemp(join(tmpdir(), 'yui-browser-test-'));
-process.env.CONFIG_PATH = join(root, 'config.json');
-process.env.DATABASE_URL = `file:${join(root, 'test.db')}`;
-process.env.DOWNLOAD_STATE_DIR = join(root, '.downloads');
+useDataDir(root);
 process.env.YTDLP_PATH = resolve('tests/fixtures/fake-yt-dlp.mjs');
 process.env.FAKE_YTDLP_MODE = 'success';
 delete process.env.AUTH_PASSWORD; delete process.env.FAKE_IDS; delete process.env.FAKE_LIKES;
 execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { stdio: 'pipe', env: process.env });
 const libraryPath = join(root, 'library'); await mkdir(libraryPath);
-await writeFile(process.env.CONFIG_PATH, JSON.stringify({ libraries: [{ name: 'Browser test library', path: libraryPath, mediaType: 'channel_archive', skip: false }],
-  databaseUrl: process.env.DATABASE_URL, thumbnailDir: join(root, 'thumbs'), metadataDir: join(root, 'metadata'),
-  scanOptions: { parallelism: 1, followSymlinks: false, generateThumbnails: false, thumbnailConcurrency: 1, fetchMetadata: false, metadataConcurrency: 1 } }));
+await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify({ libraries: [{ name: 'Browser test library', path: libraryPath, mediaType: 'channel_archive', skip: false }] }));
 await new MigrationService().runMigrations();
 const app = Fastify(); app.addHook('onRequest', authMiddleware);
 for (const [prefix, routes] of [['downloads', downloads], ['config', config], ['library', library], ['videos', videos], ['auth', auth], ['progress', progress], ['search', search], ['scan', scan]] as const) {

@@ -1,3 +1,4 @@
+import { thumbnailsDir, metadataFolder } from "../lib/paths.js";
 // ============================================
 // DANGER ZONE ROUTES
 // ============================================
@@ -57,10 +58,7 @@ const dangerRoutes: FastifyPluginAsync = async (fastify) => {
 			// 2. Optionally remove thumbnails directory
 			if (removeThumbnails) {
 				const config = await loadConfig();
-				const thumbnailDir = resolve(
-					process.cwd(),
-					config.thumbnailDir
-				);
+				const thumbnailDir = thumbnailsDir();
 
 				try {
 					const stats = await stat(thumbnailDir);
@@ -92,7 +90,7 @@ const dangerRoutes: FastifyPluginAsync = async (fastify) => {
 			// 3. Optionally remove metadata directory
 			if (removeMetadata) {
 				const config = await loadConfig();
-				const metadataDir = resolve(process.cwd(), config.metadataDir);
+				const metadataDir = metadataFolder();
 
 				try {
 					const stats = await stat(metadataDir);
@@ -157,7 +155,7 @@ const dangerRoutes: FastifyPluginAsync = async (fastify) => {
 
 			// Count thumbnail folders
 			let thumbnailCount = 0;
-			const thumbnailDir = resolve(process.cwd(), config.thumbnailDir);
+			const thumbnailDir = thumbnailsDir();
 			try {
 				const entries = await readdir(thumbnailDir);
 				thumbnailCount = entries.length;
@@ -167,7 +165,7 @@ const dangerRoutes: FastifyPluginAsync = async (fastify) => {
 
 			// Count metadata folders
 			let metadataCount = 0;
-			const metadataDir = resolve(process.cwd(), config.metadataDir);
+			const metadataDir = metadataFolder();
 			try {
 				const entries = await readdir(metadataDir);
 				metadataCount = entries.length;
@@ -185,11 +183,11 @@ const dangerRoutes: FastifyPluginAsync = async (fastify) => {
 				},
 				thumbnails: {
 					count: thumbnailCount,
-					path: config.thumbnailDir,
+					path: thumbnailsDir(),
 				},
 				metadata: {
 					count: metadataCount,
-					path: config.metadataDir,
+					path: metadataFolder(),
 				},
 			};
 		} catch (error) {

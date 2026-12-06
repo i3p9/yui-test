@@ -4,6 +4,9 @@
 // Singleton Prisma client instance
 
 import { PrismaClient } from '@prisma/client';
+import { legacyDirs, useDataDir } from './paths.js';
+
+useDataDir();
 
 let prisma: PrismaClient | null = null;
 
@@ -38,4 +41,27 @@ export async function disconnectDatabase(): Promise<void> {
     await prisma.$disconnect();
     prisma = null;
   }
+}
+
+/**
+ * The database stores full paths to fetched details and generated images. They used
+ * to live under /app/.thumbnails and /app/.metadata (or backend/ in dev); point those
+ * rows at the data folder. Matches nothing once done, so it is safe on every start.
+ */
+export async function rewriteLegacyPaths(): Promise<number> {
+  const columns = [
+    ['video', 'thumbnail_path'], ['video', 'info_json_path'],
+    ['channel', 'thumbnail_path'], ['channel', 'avatar_path'], ['channel', 'banner_path'],
+  ];
+  let changed = 0;
+  for (const [from, to] of legacyDirs()) {
+    if (from === to) continue;
+    for (const [table, column] of columns) {
+      changed += await getPrismaClient().$executeRawUnsafe(
+        `UPDATE "${table}" SET "${column}" = ? || substr("${column}", ?) WHERE "${column}" LIKE ? ESCAPE '\\'`,
+        to, from.length + 1, `${from.replace(/[\\%_]/g, (c) => '\\' + c)}/%`,
+      );
+    }
+  }
+  return changed;
 }

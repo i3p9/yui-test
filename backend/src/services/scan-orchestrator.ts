@@ -1,3 +1,5 @@
+import { SCAN_OPTIONS } from "../lib/config.js";
+import { thumbnailsDir, metadataFolder } from "../lib/paths.js";
 // ============================================
 // SCAN ORCHESTRATOR
 // ============================================
@@ -181,14 +183,14 @@ export class ScanOrchestrator {
 			await this.db.rebuildFtsIndexes();
 
 			// PHASE 2: Generate thumbnails if enabled
-			if (config.scanOptions.generateThumbnails) {
+			if (SCAN_OPTIONS.generateThumbnails) {
 				// Incremental: only new/changed videos. Full: also retry earlier failures,
 				// which otherwise cost two ffmpeg runs each on every scan.
 				await this.generateThumbnails(config, options?.libraryPath, known ? changedIds : undefined);
 			}
 
 			// PHASE 3: Fetch metadata if enabled
-			if (config.scanOptions.fetchMetadata) {
+			if (SCAN_OPTIONS.fetchMetadata) {
 				await this.fetchMetadata(config, options?.libraryPath);
 			}
 
@@ -284,13 +286,10 @@ export class ScanOrchestrator {
 		});
 
 		// Create thumbnail generator
-		const thumbnailDir = join(
-			process.cwd(),
-			config.thumbnailDir || ".thumbnails"
-		);
+		const thumbnailDir = thumbnailsDir();
 		const generator = new ThumbnailGenerator(
 			thumbnailDir,
-			config.scanOptions.thumbnailConcurrency || 2
+			SCAN_OPTIONS.thumbnailConcurrency
 		);
 
 		// Prepare jobs
@@ -399,13 +398,10 @@ export class ScanOrchestrator {
 		});
 
 		// Create metadata fetcher (save to app_data during scan)
-		const metadataDir = join(
-			process.cwd(),
-			config.metadataDir || ".metadata"
-		);
+		const metadataDir = metadataFolder();
 		const fetcher = new MetadataFetcher(
 			metadataDir,
-			config.scanOptions.metadataConcurrency || 1,
+			SCAN_OPTIONS.metadataConcurrency,
 			"app_data"
 		);
 
@@ -503,13 +499,10 @@ export class ScanOrchestrator {
 		if (videosWithNewThumbnails.length > 0) {
 			console.log(`\nGenerating optimized thumbnails for ${videosWithNewThumbnails.length} videos with new thumbnails...`);
 
-			const thumbnailDir = join(
-				process.cwd(),
-				config.thumbnailDir || ".thumbnails"
-			);
+			const thumbnailDir = thumbnailsDir();
 			const thumbnailGenerator = new ThumbnailGenerator(
 				thumbnailDir,
-				config.scanOptions.thumbnailConcurrency || 2
+				SCAN_OPTIONS.thumbnailConcurrency
 			);
 
 			// Get video paths for thumbnail generation

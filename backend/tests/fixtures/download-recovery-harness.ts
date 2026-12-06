@@ -8,7 +8,7 @@ import { MigrationService } from '../../src/services/migration-service.js';
 import type { DownloadSnapshot } from '../../src/services/download-validation.js';
 
 const root = process.env.YUI_TEST_ROOT;
-if (!root || !root.includes('yui-recovery-') || process.env.DATABASE_URL !== `file:${join(root, 'test.db')}`) throw new Error('Isolated test environment required');
+if (!root || !root.includes('yui-recovery-') || process.env.DATA_DIR !== root) throw new Error('Isolated test environment required');
 const db = getPrismaClient();
 if (process.argv[2] === 'prepare') {
   const library = join(root, 'library'); await mkdir(library, { recursive: true });

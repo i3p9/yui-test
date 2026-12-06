@@ -1,3 +1,4 @@
+import { useDataDir } from '../src/lib/paths.js';
 // Opt-in, no internet: real yt-dlp/ffmpeg against a disposable localhost media fixture.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -13,8 +14,7 @@ import { runDirectory } from '../src/services/download-storage.js';
 import { MigrationService } from '../src/services/migration-service.js';
 if (process.env.YUI_RUN_TOOL_TESTS !== '1') throw new Error('Set YUI_RUN_TOOL_TESTS=1 to run the local toolchain test');
 const root = await mkdtemp(join(tmpdir(), 'yui-toolchain-test-'));
-process.env.DATABASE_URL = `file:${join(root, 'test.db')}`;
-process.env.CONFIG_PATH = join(root, 'config.json'); process.env.DOWNLOAD_STATE_DIR = join(root, '.downloads');
+useDataDir(root);
 process.env.YTDLP_PATH = resolve('tests/fixtures/local-media-yt-dlp.mjs');
 process.env.YUI_LOCAL_INFO = join(root, 'info.json'); clearConfigCache();
 const library = join(root, 'library'); await mkdir(library);
@@ -32,9 +32,7 @@ try {
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const formats = [720, 1080, 1440].map(height => ({ format_id: String(height), ext: 'mp4', height, width: height * 16 / 9, vcodec: 'avc1', acodec: 'none', url: `${base}/${height}.mp4` }));
   const audio = { format_id: 'audio', ext: 'm4a', vcodec: 'none', acodec: 'mp4a.40.2', abr: 128, url: `${base}/audio.m4a` };
-  await writeFile(process.env.CONFIG_PATH, JSON.stringify({ libraries: [{ name: 'Local tool test', path: library, mediaType: 'channel_archive', skip: false }],
-    databaseUrl: process.env.DATABASE_URL, thumbnailDir: join(root, 'thumbnails'), metadataDir: join(root, 'metadata'),
-    scanOptions: { parallelism: 1, followSymlinks: false, generateThumbnails: false, thumbnailConcurrency: 1, fetchMetadata: false, metadataConcurrency: 1 } }));
+  await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify({ libraries: [{ name: 'Local tool test', path: library, mediaType: 'channel_archive', skip: false }] }));
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
   await new MigrationService().runMigrations();
   const reports = [];

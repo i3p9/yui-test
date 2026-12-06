@@ -83,8 +83,9 @@ COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# Create directories for volumes
-RUN mkdir -p /data /config
+# Everything yui owns (config, database, thumbnails, downloads) lives here
+ENV DATA_DIR=/data
+RUN mkdir -p /data
 
 # Expose port
 EXPOSE 3001

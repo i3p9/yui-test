@@ -40,8 +40,8 @@ Thumbs.db
 *.swp
 *.swo
 
-# Config (keep directory, ignore actual config)
-config/config.json
+# App data: dev-data/ for make dev, data/ for Docker
+dev-data/
 
 # Backups
 backups/

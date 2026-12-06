@@ -1,3 +1,4 @@
+import { thumbnailsDir } from "../lib/paths.js";
 // ============================================
 // CHANNEL IMAGE DOWNLOADER SERVICE
 // ============================================
@@ -62,11 +63,7 @@ export class ChannelImageDownloader {
 
 		try {
 			const config = await loadConfig();
-			const channelRoot = resolve(
-				process.cwd(),
-				config.thumbnailDir,
-				"channels"
-			);
+			const channelRoot = join(thumbnailsDir(), "channels");
 			await mkdir(channelRoot, { recursive: true });
 
 			let processed = 0;

@@ -1,3 +1,4 @@
+import { useDataDir } from "../src/lib/paths.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
@@ -17,10 +18,8 @@ import { ScanOrchestrator } from "../src/services/scan-orchestrator.js";
 
 test("scan scheduling API and pipeline integration with isolated config and database", async (t) => {
 	const directory = await mkdtemp(join(tmpdir(), "yui-scheduler-test-"));
-	const oldConfigPath = process.env.CONFIG_PATH;
-	const oldDatabaseUrl = process.env.DATABASE_URL;
-	process.env.CONFIG_PATH = join(directory, "config.json");
-	process.env.DATABASE_URL = `file:${join(directory, "test.db")}`;
+	const oldDataDir = process.env.DATA_DIR;
+	useDataDir(directory);
 	clearConfigCache();
 	const app = Fastify();
 	try {
@@ -32,20 +31,20 @@ test("scan scheduling API and pipeline integration with isolated config and data
 		await t.test("old configs default to disabled with a 48-hour interval", async () => {
 			const initial = await loadConfig();
 			const { scanSchedule, ...legacy } = initial;
-			await writeFile(process.env.CONFIG_PATH!, JSON.stringify(legacy));
+			await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify(legacy));
 			clearConfigCache();
 			assert.deepEqual((await loadConfig()).scanSchedule, { enabled: false, intervalHours: 48 });
 		});
 
 		await t.test("invalid schedules return 400 and leave config untouched", async () => {
-			const before = await readFile(process.env.CONFIG_PATH!, "utf-8");
+			const before = await readFile(join(process.env.DATA_DIR!, 'config.json'), "utf-8");
 			for (const intervalHours of [0, -1, 1.5, 8761, "48", null]) {
 				const response = await app.inject({ method: "PUT", url: "/api/config/scan-schedule", payload: { enabled: true, intervalHours } });
 				assert.equal(response.statusCode, 400);
 			}
 			const invalidBoolean = await app.inject({ method: "PUT", url: "/api/config/scan-schedule", payload: { enabled: "true", intervalHours: 48 } });
 			assert.equal(invalidBoolean.statusCode, 400);
-			assert.equal(await readFile(process.env.CONFIG_PATH!, "utf-8"), before);
+			assert.equal(await readFile(join(process.env.DATA_DIR!, 'config.json'), "utf-8"), before);
 		});
 
 		await t.test("saving a schedule persists settings and deadline; library edits preserve them", async () => {
@@ -56,7 +55,7 @@ test("scan scheduling API and pipeline integration with isolated config and data
 			assert.equal(status.enabled, true);
 			assert.equal(status.waitingForLibraries, true);
 			assert.ok(status.nextRunAt);
-			const persisted = JSON.parse(await readFile(`${process.env.CONFIG_PATH}.scan-schedule.json`, "utf-8"));
+			const persisted = JSON.parse(await readFile(join(process.env.DATA_DIR!, "scan-schedule.json"), "utf-8"));
 			assert.equal(persisted.nextRunAt, status.nextRunAt);
 			const { scanSchedule, ...libraryUpdate } = staleConfig;
 			const update = await app.inject({ method: "POST", url: "/api/config", payload: libraryUpdate });
@@ -97,13 +96,12 @@ test("scan scheduling API and pipeline integration with isolated config and data
 
 		await t.test("availability reconciliation excludes skipped libraries", async () => {
 			const config = await loadConfig();
-			await writeFile(process.env.CONFIG_PATH!, JSON.stringify({
+			await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify({
 				...config,
 				libraries: [
 					{ name: "Active", path: "/active", mediaType: "channel_archive", skip: false },
 					{ name: "Skipped", path: "/skipped", mediaType: "channel_archive", skip: true },
-				],
-				scanOptions: { ...config.scanOptions, generateThumbnails: false, fetchMetadata: false },
+				]
 			}));
 			clearConfigCache();
 			const orchestrator = new ScanOrchestrator() as any;
@@ -123,6 +121,7 @@ test("scan scheduling API and pipeline integration with isolated config and data
 				rebuildFtsIndexes: async () => {},
 				completeScanLog: async () => {},
 			};
+			orchestrator.generateThumbnails = async () => {};
 			await orchestrator.scan({ mode: "incremental" });
 			assert.deepEqual(walked, ["/active"]);
 			assert.deepEqual(reconciled, ["/active"]);
@@ -131,10 +130,8 @@ test("scan scheduling API and pipeline integration with isolated config and data
 		await scanScheduler.stop();
 		await app.close();
 		await disconnectDatabase();
-		if (oldConfigPath === undefined) delete process.env.CONFIG_PATH;
-		else process.env.CONFIG_PATH = oldConfigPath;
-		if (oldDatabaseUrl === undefined) delete process.env.DATABASE_URL;
-		else process.env.DATABASE_URL = oldDatabaseUrl;
+		if (oldDataDir === undefined) delete process.env.DATA_DIR;
+		else useDataDir(oldDataDir);
 		clearConfigCache();
 		scanState.reset();
 		await rm(directory, { recursive: true, force: true });

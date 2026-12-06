@@ -8,24 +8,13 @@ services:
     ports:
       - "3001:3001"
     volumes:
-      # Configuration directory (persisted, writable)
-      - ./config:/config
-
-      # Database (persisted)
+      # Everything yui owns: config.json, yui.db, thumbnails, metadata, downloads
       - ./data:/data
-
-      # Generated thumbnails (persisted)
-      # Matches thumbnailDir in config.json
-      - ./thumbnails:/app/.thumbnails
-
-      # Fetched metadata (persisted)
-      # Matches metadataDir in config.json
-      - ./metadata:/app/.metadata
 
       # Video libraries. Read-only is safest for browsing/scanning; downloads into a
       # read-only library fail cleanly. Remove :ro once you want YUI to download there.
       # Map your actual video library paths to /media inside the container
-      # Then update config.json libraries to point to /media/...
+      # Then add folders under /media/... on the Manage page
       # Example:
       # - /Users/fahim/Downloads/downloads:/media:ro
       - /mnt/big/media/youtube:/media:ro
@@ -33,8 +22,8 @@ services:
 
     environment:
       - NODE_ENV=production
-      - CONFIG_PATH=/config/config.json
-      - DATABASE_URL=file:/data/yui.db
+      # Optional: require a password
+      # - AUTH_PASSWORD=change-me
       # Optional: turn the downloader off entirely (worker, schedule, and /api/downloads).
       # Browsing, scanning, search, and playback are unaffected either way.
       # - DOWNLOADS_ENABLED=false

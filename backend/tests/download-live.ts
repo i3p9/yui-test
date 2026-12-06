@@ -1,3 +1,4 @@
+import { useDataDir } from '../src/lib/paths.js';
 // Opt-in public smoke test; never loads the repository's config, database, cookies, or media.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -20,15 +21,12 @@ const info = JSON.parse(raw);
 assert.ok(info.duration > 0 && info.duration <= 30, 'Live fixture must remain short');
 assert.ok((info.filesize_approx ?? info.filesize ?? Infinity) < 50 * 1024 * 1024, 'Live fixture exceeds size bound');
 const root = await mkdtemp(join(tmpdir(), 'yui-live-test-'));
-process.env.DATABASE_URL = `file:${join(root, 'test.db')}`;
-process.env.CONFIG_PATH = join(root, 'config.json'); process.env.DOWNLOAD_STATE_DIR = join(root, '.downloads');
+useDataDir(root);
 process.env.YTDLP_PATH = executable;
 clearConfigCache();
 try {
   const library = join(root, 'library'); await mkdir(library);
-  await writeFile(process.env.CONFIG_PATH, JSON.stringify({ libraries: [{ name: 'Disposable live library', path: library, mediaType: 'channel_archive', skip: false }],
-    databaseUrl: process.env.DATABASE_URL, thumbnailDir: join(root, 'thumbnails'), metadataDir: join(root, 'metadata'),
-    scanOptions: { parallelism: 1, followSymlinks: false, generateThumbnails: false, thumbnailConcurrency: 1, fetchMetadata: false, metadataConcurrency: 1 } }));
+  await writeFile(join(process.env.DATA_DIR!, 'config.json'), JSON.stringify({ libraries: [{ name: 'Disposable live library', path: library, mediaType: 'channel_archive', skip: false }] }));
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { stdio: 'pipe', env: process.env });
   await new MigrationService().runMigrations();
   await downloadService.enqueueVideo({ url: `https://www.youtube.com/watch?v=${id}`, quality: '720p', libraryPath: library, useCookies: false });
