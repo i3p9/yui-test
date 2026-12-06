@@ -8,8 +8,6 @@
     "dev": "nodemon --exec tsx src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test:scanner": "tsx src/test-scanner.ts",
-    "test:db": "tsx src/test-db-ingest.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:scheduler": "node --import tsx --test tests/scan-scheduler.test.ts tests/scan-api.test.ts",
     "test:downloader": "node --import tsx --test tests/downloads.test.ts tests/download-recovery.test.ts",

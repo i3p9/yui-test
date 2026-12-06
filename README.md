@@ -51,20 +51,23 @@ Updating and backups are in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Folder layout
 
-yui finds videos by the ID in brackets, which is how yt-dlp names files by default:
+yui expects one folder per channel and finds videos by the ID in brackets, which is
+how yt-dlp names files by default:
 
 ```
 Channel Name/20240101 - Title [dQw4w9WgXcQ].mp4
+Channel Name/20240101 - Title [dQw4w9WgXcQ].info.json
 ```
 
-Folders starting with `.` or containing a `.ignore` file are skipped.
+Titles and dates come from the `.info.json`. For videos without one, Manage can fetch
+the details from YouTube. Folders starting with `.` or containing a `.ignore` file are
+skipped.
 
 ## Downloads
 
-To let yui download, remove `:ro` from the media mount, add a channel or playlist on the
-Downloads page, and run it. Don't point yui and another downloader at the same channel.
-If you already use yt-dlp, you can import your URL lists and `archive.txt`. See the
-[downloader guide](docs/feature/downloader/README.md).
+To let yui download, remove `:ro` from the media mount, then paste a channel, playlist
+or video link on the Downloads page. If you already download with yt-dlp, you can
+import your URL lists and `archive.txt`. See [docs/downloads.md](docs/downloads.md).
 
 ## Development
 
@@ -74,6 +77,8 @@ Needs Node.js 24, pnpm 10, ffmpeg and yt-dlp.
 make install
 make dev    # http://localhost:3000
 ```
+
+More in [docs/development.md](docs/development.md).
 
 ## License
 

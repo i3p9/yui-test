@@ -1,0 +1,71 @@
+# Development
+
+You need Node.js 24, pnpm 10, ffmpeg and yt-dlp.
+
+```sh
+make install
+make dev      # backend on :3001, frontend on http://localhost:3000
+```
+
+`make dev` applies database migrations, then starts both servers. Its data (config,
+database, thumbnails) lives in `dev-data/` at the repo root, which git ignores.
+
+To run a second copy next to it, for example against a test library:
+
+```sh
+cd backend && DATA_DIR=/tmp/yui-test PORT=3011 pnpm dev
+cd frontend && API_PORT=3011 pnpm dev --port 3010
+```
+
+## Layout
+
+```
+backend/    Fastify API, scanner, downloader (TypeScript, Prisma, SQLite)
+frontend/   React 19, Vite, Tailwind 4
+docs/       Guides
+```
+
+All file locations come from `backend/src/lib/paths.ts`. Nothing else should build a
+path into the data folder.
+
+## How a scan works
+
+The scanner walks each library and treats every top-level folder as a channel. It
+picks up video files (`.mp4`, `.mkv`, `.webm` and a few others) whose name contains a
+YouTube ID in brackets, and reads titles, dates and channels from the `.info.json`
+beside them. Folders starting with `.` or containing a `.ignore` file are skipped.
+
+A channel folder can hold an `overrides.txt` for videos without an `.info.json`:
+
+```json
+{ "force_channel_name": "Some Channel", "force_channel_id": "UC..." }
+```
+
+After walking, the scan makes thumbnails with ffmpeg for new videos. Unchanged files
+are skipped, so repeat scans are fast.
+
+## Database
+
+The schema is in `backend/prisma/schema.prisma`. To change it:
+
+```sh
+cd backend && pnpm prisma migrate dev --name what_changed
+```
+
+Commit the generated migration. `make dev` and the Docker image apply pending
+migrations on start.
+
+## Checks
+
+```sh
+cd backend && pnpm test
+cd frontend && pnpm build
+```
+
+## Conventions
+
+- Keep code small. An optional feature gets a switch to turn it off.
+- UI: sentence case, no helper text unless leaving it out loses data, one level of
+  grouping, numbers only where you can act on them.
+- Commit messages are one line: `type: short lowercase summary`
+  (`feat`, `fix`, `docs`, `refactor`).
