@@ -48,7 +48,3 @@ db-migrate: ## Run database migrations
 db-studio: ## Open Prisma Studio
 	cd backend && pnpm prisma studio
 
-db-backup: ## Backup database
-	@mkdir -p backups
-	cp data/yui.db backups/yui-$$(date +%Y%m%d-%H%M%S).db
-	@echo "Database backed up to backups/"

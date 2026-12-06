@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getChannelVideos, getChannels, getContinueWatching, getLatestVideos } from '../lib/api'
+import { clearWatchProgress, getChannelVideos, getChannels, getContinueWatching, getLatestVideos } from '../lib/api'
 import { VideoGrid, FeedFooter } from '../components/VideoGrid'
 import { VideoCard, type VideoCardData } from '../components/VideoCard'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
@@ -88,8 +88,16 @@ export function HomePage() {
           <h2 id="resume-title" className={heading}>Continue watching</h2>
           <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6">
             {resume.map(({ video, percent }) => (
-              <div key={video.videoId} className="w-64 flex-shrink-0 md:w-72">
+              <div key={video.videoId} className="group/resume relative w-64 flex-shrink-0 md:w-72">
                 <VideoCard video={video} progress={percent} />
+                <button type="button" aria-label={`Remove “${video.title}” from Continue watching`} title="Remove"
+                  onClick={() => {
+                    setResume((r) => r.filter((item) => item.video.videoId !== video.videoId))
+                    void clearWatchProgress(video.videoId).catch(() => {})
+                  }}
+                  className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center bg-[#000]/75 text-[#fff] hover:bg-[#000] md:opacity-0 md:group-hover/resume:opacity-100 md:focus-visible:opacity-100">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
               </div>
             ))}
           </div>

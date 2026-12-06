@@ -1,5 +1,5 @@
 // Small shared UI pieces. Quiet and square: 1px hairlines, sentence case, one
-// accent for the primary action and progress. See docs/UI_PLAN.md (Design rules).
+// accent for the primary action and progress. See Conventions in docs/development.md.
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { cloneElement, forwardRef, isValidElement, useEffect, useId, useRef, useState } from 'react'
 
