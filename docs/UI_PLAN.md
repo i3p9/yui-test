@@ -4,8 +4,13 @@ Goal: someone who has never seen YUI can use it without reading anything. It sho
 feel like YouTube's layout with YUI's own quiet look, and nothing should read as
 machine-generated.
 
-Mockups: https://claude.ai/artifact/LstWjQbDt5zqnf1fEb5XjE (Settings, Watch, Home,
-Downloads, logo options).
+Mockups: `docs/mockups/index.html` (open in a browser), also at
+https://claude.ai/artifact/LstWjQbDt5zqnf1fEb5XjE.
+
+Decided (2026-12-05): logo B "Shelf"; red accent by default, with red/amber/green
+selectable per browser in Manage → Appearance; square corners stay; Config is renamed
+**Manage** (library management); download setup stays on the Downloads page, behind a
+settings button.
 
 ## Design rules
 
@@ -29,28 +34,27 @@ No indigo/violet, gradients, glass, or emoji in UI chrome.
 
 Each phase ships on its own and is checked at 390px and 1440px.
 
-1. **Kit and shell.** Update `components/ui` to the rules above (Button, Row/List,
-   Select, Toggle, Menu, Dialog). Header loses the red border; logo per the chosen
-   brand option. Rename Config → Settings (`/settings`, redirect `/configure`), and
-   move it to the bottom of the rail.
-2. **Settings.** One column of row groups: Folders, Scanning, Missing info, Downloads,
-   Reset. "Scan now" at the top, with full rescan in its ⋯ menu. Auto-scan is a select
-   (Off / 12h / 2 days / weekly). Scan history and reset move into a drawer and dialog.
-   Download setup (schedule, cookies, tools) moves here from the Downloads page.
-3. **Downloads.** One paste box that works out whether the link is a channel,
-   playlist or video. Running job on top; sources as rows (status only when notable,
-   run and ⋯ menu); history behind one row. Import stays in the ⋯ menu.
-4. **Watch.** Description as a plain block, no border. Previous/next as icon buttons
-   by the channel. Up next tabs: "From <channel>" and "Related".
-5. **Library pages.** Cards without borders, sentence-case headings, channel page
-   sort as tabs (Latest / Oldest / Longest), Channels page as an avatar grid.
-6. **First run and states.** With no folders, Home shows a single "Add a folder"
-   action. Skeletons match final layout; errors say what to do.
+1. **Kit and shell.** ✅ `components/ui` follows the rules above (Button, Section/Row,
+   Select, Menu, Drawer). Header loses the red border; Shelf logo and favicon. Config is
+   now Manage (`/manage`, `/configure` redirects), at the bottom of the rail.
+2. **Manage.** ✅ One column of row groups: Folders, Scanning, Missing info, Appearance,
+   Reset. "Scan now" at the top, full rescan in its ⋯ menu. Auto-scan is a select that
+   saves on change. Scan history and reset open in drawers.
+3. **Downloads.** ✅ One paste box that works out whether the link is a channel,
+   playlist or video. Running job on top; sources as rows (run button and ⋯ menu);
+   history in a drawer. Schedule, cookies, yt-dlp and import sit behind the settings
+   button.
+4. **Watch.** ✅ Description as a plain block with the date. Older/newer as arrow
+   buttons by the channel. One "More from <channel>" list: the related endpoint only
+   returns the same channel, so a second "Related" tab would repeat it.
+5. **Library pages.** ✅ Cards without borders, sentence-case headings, channel page
+   sort as tabs (Latest / A–Z / Longest), Channels page as an avatar grid.
+6. **First run and states.** ✅ With no videos, Home shows an "Add a folder" button.
 7. **Branding and README.** Logo, favicon, screenshots, short README rewrite.
 
 ## Found while reviewing
 
-- A scan from Mar 7 still shows "Running" in scan history: a scan log is never closed
-  when the server stops mid-scan. Close stale ones on startup.
+- ✅ A scan cut off by a server stop stayed "Running" forever. Startup now marks those
+  failed.
 - The local dev database has NAS `/media/...` paths, so thumbnails and playback fail
   locally. Use a small fixture library for screenshots.

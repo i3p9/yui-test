@@ -28,7 +28,7 @@ liked videos, search, and resume playback. It can also download new videos for y
    docker compose up -d --build
    ```
 
-3. Open `http://localhost:3001`, go to **Config**, add your libraries using the
+3. Open `http://localhost:3001`, go to **Manage**, add your folders using the
    container paths (e.g. `/media/channels`), and run a scan.
 
 Data lives in `./config`, `./data`, `./thumbnails`, and `./metadata`. See
