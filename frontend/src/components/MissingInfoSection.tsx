@@ -4,7 +4,7 @@ import {
   startChannelImageDownload, startMetadataFetch, type LikedOrderStatus,
 } from '../lib/api'
 import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
-import { Button, Menu, Row, Section } from './ui'
+import { Button, Checkbox, Row, Section } from './ui'
 
 const err = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 const Missing = ({ n }: { n: number }) =>
@@ -58,29 +58,28 @@ function VideoDetailsRow() {
 function ChannelArtRow() {
   const [status, setStatus] = useState<ChannelImageStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
   const running = !!status?.isRunning
 
-  const load = () => getChannelImageStatus().then(setStatus).catch((e) => setError(err(e, 'Could not load')))
-  useEffect(() => { load() }, [])
+  const load = () => getChannelImageStatus(all).then(setStatus).catch((e) => setError(err(e, 'Could not load')))
+  useEffect(() => { load() }, [all])
   useEffect(() => {
     if (!running) return
     const timer = setInterval(load, 1000)
     return () => clearInterval(timer)
-  }, [running])
+  }, [running, all])
 
-  const start = async (all: boolean) => {
+  const start = async () => {
     setError(null)
     try { await startChannelImageDownload(all); load() } catch (e) { setError(err(e, 'Could not start')) }
   }
 
   return (
     <Row label="Channel avatars and banners" detail={error ? <span className="text-red-400">{error}</span>
-      : running ? `${status.processed} of ${status.totalEligible}${status.currentChannel ? ` · ${status.currentChannel}` : ''}` : undefined}>
+      : running ? `${status.processed} of ${status.totalEligible}${status.currentChannel ? ` · ${status.currentChannel}` : ''}`
+      : <Checkbox className="mt-1.5 text-xs! text-zinc-400!" label="Include channels with under 5 videos" checked={all} onChange={(e) => setAll(e.target.checked)} />}>
       {status && !running && <Missing n={status.missingEither} />}
-      <Button onClick={() => start(false)} disabled={!status || running || !status.missingEither}>{running ? 'Downloading…' : 'Download'}</Button>
-      <Menu label="More channel art options" items={[
-        { label: 'Include channels with under 5 videos', onSelect: () => start(true), disabled: running },
-      ]} />
+      <Button onClick={start} disabled={!status || running || !status.missingEither}>{running ? 'Downloading…' : 'Download'}</Button>
     </Row>
   )
 }
