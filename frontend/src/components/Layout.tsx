@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { SearchInput } from "./SearchInput";
 import { getHealth } from "../lib/api";
@@ -74,6 +74,12 @@ export function Layout({ children }: LayoutProps) {
 		setIsSidebarCollapsed(isWatchPage);
 	}, [isWatchPage]);
 
+	// A new page or video starts at the top; Back and Forward keep their place.
+	const navigationType = useNavigationType();
+	useEffect(() => {
+		if (navigationType !== "POP") window.scrollTo(0, 0);
+	}, [location.pathname, location.search]);
+
 	const isActive = (to: string, exact: boolean) =>
 		exact ? location.pathname === to : location.pathname.startsWith(to);
 
@@ -131,7 +137,7 @@ export function Layout({ children }: LayoutProps) {
 				)}
 
 				{/* Main content — extra bottom padding on mobile for the bottom nav */}
-				<main className={`flex-1 min-w-0 overflow-auto ${isWatchPage ? "" : "pb-20 md:pb-0"}`}>
+				<main className={`flex-1 min-w-0 ${isWatchPage ? "" : "pb-20 md:pb-0"}`}>
 					{children}
 				</main>
 			</div>
