@@ -52,6 +52,11 @@ If YouTube refuses the server, fetch them on another machine: **List** saves the
 videos for `yt-dlp -a`, and `<id>.en.vtt` files copied into `data/transcripts/` are
 imported on the next Fetch without asking YouTube.
 
+Videos still without text can be transcribed on the server with whisper.cpp (Manage →
+Missing info → Transcribe the rest). The image includes the program; the English model
+(about 60 MB) is downloaded into `data/whisper/` on the first run. It works through one
+video at a time at low priority. For local development, `brew install whisper-cpp`.
+
 ## Database
 
 The schema is in `backend/prisma/schema.prisma`. To change it:

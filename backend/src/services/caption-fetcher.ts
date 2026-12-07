@@ -49,7 +49,7 @@ class CaptionFetcher {
 	private async index(videoId: string, file: string): Promise<void> {
 		const path = join(transcriptsDir(), file);
 		const lines = chunkLines(parseSubtitles(await readFile(path, "utf-8")));
-		await save(videoId, { source: "youtube", language: file.slice(videoId.length + 1, -4), path, fileSize: (await stat(path)).size }, lines);
+		await saveTranscript(videoId, { source: "youtube", language: file.slice(videoId.length + 1, -4), path, fileSize: (await stat(path)).size }, lines);
 		this.state.found++;
 	}
 
@@ -124,7 +124,7 @@ class CaptionFetcher {
 				failedInARow = 0;
 				console.log(`Captions for ${videoId}: found (${best.slice(videoId.length + 1, -4)})`);
 			} else if (!result!.error || GONE.test(result!.error)) {
-				await save(videoId, { source: "none", language: null, path: "", fileSize: null }, []);
+				await saveTranscript(videoId, { source: "none", language: null, path: "", fileSize: null }, []);
 				failedInARow = 0;
 				console.log(`Captions for ${videoId}: none on YouTube`);
 			} else {
@@ -149,7 +149,7 @@ class CaptionFetcher {
 }
 
 /** Replace a video's transcript; the video may have been removed meanwhile, which is fine. */
-async function save(videoId: string, transcript: { source: string; language: string | null; path: string; fileSize: number | null },
+export async function saveTranscript(videoId: string, transcript: { source: string; language: string | null; path: string; fileSize: number | null },
 	lines: { startMs: number; text: string }[]): Promise<void> {
 	const prisma = getPrismaClient();
 	const data = { ...transcript, indexedAt: new Date().toISOString() };
@@ -181,7 +181,7 @@ export async function transcriptStatus() {
 	const prisma = getPrismaClient();
 	const [videos, withText, none, untried] = await Promise.all([
 		prisma.video.count({ where: { missingOnDisk: false } }),
-		prisma.transcript.count({ where: { source: { not: "none" }, video: { missingOnDisk: false } } }),
+		prisma.transcript.count({ where: { lines: { some: {} }, video: { missingOnDisk: false } } }),
 		prisma.transcript.count({ where: { source: "none", video: { missingOnDisk: false } } }),
 		prisma.video.count({ where: { missingOnDisk: false, transcript: null, subtitles: { none: {} } } }),
 	]);

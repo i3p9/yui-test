@@ -384,11 +384,21 @@ export interface TranscriptStatus {
 	none: number;
 	untried: number;
 	fetch: { running: boolean; total: number; done: number; found: number; current?: string; note?: string; error?: string };
+	whisper: {
+		available: boolean;
+		modelReady: boolean;
+		modelMB: number;
+		/** videos with no text at all */
+		waiting: number;
+		state: { running: boolean; phase?: "model" | "transcribing"; modelPercent?: number; total: number; done: number; current?: string; secondsLeft?: number; error?: string };
+	};
 }
 export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
 export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
-export const stopCaptionFetch = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
+export const startTranscribing = () => fetchAPI<{ started: boolean }>("/transcripts/transcribe", { method: "POST" });
+/** Stops the caption fetch or Whisper, whichever is running. */
+export const stopTranscriptWork = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
 
 export const searchFull = (
 	query: string,

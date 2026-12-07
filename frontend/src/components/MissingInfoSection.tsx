@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, getTranscriptStatus, importLikedOrder,
-  getMissingCaptionList, startCaptionFetch, startChannelImageDownload, startMetadataFetch, stopCaptionFetch, type LikedOrderStatus, type TranscriptStatus,
+  getMissingCaptionList, startCaptionFetch, startTranscribing, startChannelImageDownload, startMetadataFetch, stopTranscriptWork, type LikedOrderStatus, type TranscriptStatus,
 } from '../lib/api'
 import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
 import { Button, Checkbox, Row, Section } from './ui'
@@ -60,7 +60,7 @@ function VideoDetailsRow() {
 function TranscriptsRow() {
   const [status, setStatus] = useState<TranscriptStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const running = !!status?.fetch.running
+  const running = !!status?.fetch.running || !!status?.whisper.state.running
 
   const load = () => getTranscriptStatus().then(setStatus).catch((e) => setError(err(e, 'Could not load')))
   useEffect(() => { load() }, [])
@@ -75,23 +75,44 @@ function TranscriptsRow() {
     try { await action(); await load() } catch (e) { setError(err(e, 'Could not start')) }
   }
   const f = status?.fetch
-  const detail = error || f?.error ? <span className="text-red-400">{error || f?.error}</span>
-    : running ? f!.note ?? `${f!.done.toLocaleString()} of ${f!.total.toLocaleString()} · ${f!.found.toLocaleString()} found`
+  const w = status?.whisper
+  const ws = w?.state
+  const detail = (error && !ws?.running) || f?.error ? <span className="text-red-400">{error || f?.error}</span>
+    : f?.running ? f.note ?? `${f!.done.toLocaleString()} of ${f!.total.toLocaleString()} · ${f!.found.toLocaleString()} found`
     : status && status.withText > 0 ? `${status.withText.toLocaleString()} searchable` : undefined
 
+  const whisperDetail = error && ws?.running ? <span className="text-red-400">{error}</span>
+    : ws?.error ? <span className="text-red-400">{ws.error}</span>
+    : ws?.phase === 'model' ? `Downloading the speech model · ${ws.modelPercent ?? 0}%`
+    : ws?.running ? `${ws.done.toLocaleString()} of ${ws.total.toLocaleString()}${ws.secondsLeft ? ` · about ${formatHours(ws.secondsLeft)} left` : ''}`
+    : w && !w.modelReady ? `Runs on this server. Downloads a ${w.modelMB} MB model first.`
+    : undefined
+
   return (
-    <Row label="Transcripts" detail={detail}>
+    <>
+    <Row label="Transcripts" detail={ws?.running ? undefined : detail}>
       {status && !running && <Missing n={status.untried} />}
-      {running
-        ? <Button onClick={() => act(stopCaptionFetch)}>Stop</Button>
+      {f?.running
+        ? <Button onClick={() => act(stopTranscriptWork)}>Stop</Button>
         : <>
             <Button title="Videos still without captions, as a list for yt-dlp -a" disabled={!status?.untried}
               onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))}>List</Button>
-            <Button title="Download YouTube's captions" onClick={() => act(startCaptionFetch)} disabled={!status?.untried}>Fetch</Button>
+            <Button title="Download YouTube's captions" onClick={() => act(startCaptionFetch)} disabled={running || !status?.untried}>Fetch</Button>
           </>}
     </Row>
+    {w?.available && (
+      <Row label="Transcribe the rest" detail={whisperDetail}>
+        {!running && <Missing n={w.waiting} />}
+        {ws?.running
+          ? <Button onClick={() => act(stopTranscriptWork)}>Stop</Button>
+          : <Button title="Make transcripts from the audio with Whisper" onClick={() => act(startTranscribing)} disabled={running || !w.waiting}>Transcribe</Button>}
+      </Row>
+    )}
+    </>
   )
 }
+
+const formatHours = (seconds: number) => seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.round(seconds / 3600)} h`
 
 /** Avatars and banners. By default only channels with 5+ videos, so one-off liked uploaders don't flood it. */
 function ChannelArtRow() {
