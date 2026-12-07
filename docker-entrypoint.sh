@@ -15,7 +15,7 @@ fi
 
 # Keep yt-dlp current: YouTube breaks old versions often. Failure (e.g. offline) is not fatal.
 update_ytdlp() {
-    /opt/yt-dlp/bin/pip install --quiet --no-cache-dir --upgrade --retries 1 --timeout 15 'yt-dlp[default]' \
+    /opt/yt-dlp/bin/pip install --quiet --no-cache-dir --upgrade --retries 1 --timeout 15 'yt-dlp[default,curl-cffi]' \
         || echo "⚠️  yt-dlp update failed; keeping the installed version"
 }
 if [ -x /opt/yt-dlp/bin/pip ]; then

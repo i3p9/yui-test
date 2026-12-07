@@ -54,10 +54,11 @@ WORKDIR /app
 # - yt-dlp: Downloads and metadata. Deliberately unpinned: YouTube changes often, so the
 #   image installs the latest release and the entrypoint updates it on start and daily.
 #   [default] includes the matching yt-dlp-ejs; Node is used as its JS runtime.
+#   [curl-cffi] lets yt-dlp look like a browser, which YouTube now requires for captions.
 # - python3: Required by yt-dlp
 RUN apk add --no-cache ffmpeg python3 py3-pip \
     && python3 -m venv /opt/yt-dlp \
-    && /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade 'yt-dlp[default]'
+    && /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade 'yt-dlp[default,curl-cffi]'
 ENV PATH="/opt/yt-dlp/bin:${PATH}"
 
 # Install pnpm

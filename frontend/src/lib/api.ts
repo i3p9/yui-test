@@ -383,10 +383,11 @@ export interface TranscriptStatus {
 	/** YouTube had no captions, or the video is gone */
 	none: number;
 	untried: number;
-	fetch: { running: boolean; total: number; done: number; found: number; current?: string; error?: string };
+	fetch: { running: boolean; total: number; done: number; found: number; current?: string; note?: string; error?: string };
 }
 export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
+export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
 export const stopCaptionFetch = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
 
 export const searchFull = (
