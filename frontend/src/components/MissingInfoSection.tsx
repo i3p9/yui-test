@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, importLikedOrder,
-  startChannelImageDownload, startMetadataFetch, type LikedOrderStatus,
+  getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, getTranscriptStatus, importLikedOrder,
+  startCaptionFetch, startChannelImageDownload, startMetadataFetch, stopCaptionFetch, type LikedOrderStatus, type TranscriptStatus,
 } from '../lib/api'
 import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
 import { Button, Checkbox, Row, Section } from './ui'
@@ -15,6 +15,7 @@ export function MissingInfoSection() {
     <Section title="Missing info">
       <VideoDetailsRow />
       <ChannelArtRow />
+      <TranscriptsRow />
       <LikedOrderRow />
     </Section>
   )
@@ -50,6 +51,39 @@ function VideoDetailsRow() {
       : running ? `${run.metadataFetched ?? 0} of ${run.metadataTotal ?? 0} fetched${run.metadataFailed ? ` · ${run.metadataFailed} failed` : ''}` : undefined}>
       {stats && !running && <Missing n={missing} />}
       <Button onClick={start} disabled={!stats || running || !missing}>{running ? 'Fetching…' : 'Fetch'}</Button>
+    </Row>
+  )
+}
+
+/** Captions from YouTube for videos without a subtitle file, for transcript search. */
+function TranscriptsRow() {
+  const [status, setStatus] = useState<TranscriptStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const running = !!status?.fetch.running
+
+  const load = () => getTranscriptStatus().then(setStatus).catch((e) => setError(err(e, 'Could not load')))
+  useEffect(() => { load() }, [])
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(load, 2000)
+    return () => clearInterval(timer)
+  }, [running])
+
+  const act = async (action: () => Promise<unknown>) => {
+    setError(null)
+    try { await action(); await load() } catch (e) { setError(err(e, 'Could not start')) }
+  }
+  const f = status?.fetch
+  const detail = error || f?.error ? <span className="text-red-400">{error || f?.error}</span>
+    : running ? `${f!.done.toLocaleString()} of ${f!.total.toLocaleString()} · ${f!.found.toLocaleString()} found`
+    : status && status.withText > 0 ? `${status.withText.toLocaleString()} searchable` : undefined
+
+  return (
+    <Row label="Transcripts" detail={detail}>
+      {status && !running && <Missing n={status.untried} />}
+      {running
+        ? <Button onClick={() => act(stopCaptionFetch)}>Stop</Button>
+        : <Button title="Download YouTube's captions" onClick={() => act(startCaptionFetch)} disabled={!status?.untried}>Fetch</Button>}
     </Row>
   )
 }

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, useRef } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useSearchParams, Link } from "react-router-dom";
 import Plyr from "plyr-react";
 import "plyr-react/plyr.css";
 import {
 	getVideo,
 	getStreamUrl,
+	getSubtitleUrl,
+	getTranscriptCaptionsUrl,
 	getRelatedVideos,
 	getVideoNavigation,
 	updateWatchProgress,
@@ -12,6 +14,7 @@ import {
 	getThumbnailUrl,
 } from "../lib/api";
 import { ErrorBanner } from "../components/ui";
+import type { VideoDetails } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { ChannelAvatar } from "../components/ChannelCard";
 import { formatDuration, formatFullDate, formatUploadDate } from "../utils/format";
@@ -48,22 +51,34 @@ const PLYR_OPTIONS = {
 		"duration",
 		"mute",
 		"volume",
+		"captions",
 		"settings",
 		"fullscreen",
 	],
+	captions: { active: false, language: "auto" },
 	keyboard: { focused: true, global: true },
 	autoplay: true,
 };
 
 const pulse = "bg-zinc-800 animate-pulse";
 
+/** "en" → "English"; anything unrecognised stays as it is. */
+function languageName(code: string | null): string {
+	if (!code) return "Captions";
+	try { return new Intl.DisplayNames(undefined, { type: "language" }).of(code) ?? code; } catch { return code; }
+}
+
 export function WatchPage() {
 	const { videoId } = useParams<{ videoId: string }>();
+	// ?t=seconds, e.g. from a transcript search result
+	const [searchParams] = useSearchParams();
+	const startParam = searchParams.get("t");
 	const playerRef = useRef<any>(null);
 	const resumeAt = useRef(0);
+	const jumpTo = useRef(false); // an explicit ?t= is honoured even near the start or end
 	const lastSaved = useRef(0);
 
-	const [video, setVideo] = useState<Video | null>(null);
+	const [video, setVideo] = useState<VideoDetails | null>(null);
 	const [relatedVideos, setRelatedVideos] = useState<Video[]>([]);
 	const [prevVideo, setPrevVideo] = useState<Video | null>(null);
 	const [nextVideo, setNextVideo] = useState<Video | null>(null);
@@ -94,7 +109,9 @@ export function WatchPage() {
 				getWatchProgress(videoId).catch(() => ({ progress: null })),
 			]);
 			const saved = progressData.progress;
-			resumeAt.current = saved && !saved.completed ? saved.positionSeconds : 0;
+			resumeAt.current = startParam !== null ? Math.max(0, Number(startParam) || 0)
+				: saved && !saved.completed ? saved.positionSeconds : 0;
+			jumpTo.current = startParam !== null;
 			setVideo(data);
 		} catch (err) {
 			setError(
@@ -153,21 +170,40 @@ export function WatchPage() {
 		const player = playerRef.current?.plyr;
 		const at = resumeAt.current;
 		resumeAt.current = 0;
-		if (player && at > 5 && at < (player.duration || Infinity) - 10) player.currentTime = at;
+		if (player && jumpTo.current) player.currentTime = at;
+		else if (player && at > 5 && at < (player.duration || Infinity) - 10) player.currentTime = at;
+		jumpTo.current = false;
 	};
 
 	// plyr-react rebuilds the player whenever `source` changes identity, so it
 	// must stay the same object across re-renders (e.g. expanding the description).
 	const loadedId = video?.videoId;
 	const videoPath = video?.videoPath;
+	const subtitles = video?.subtitles;
+	const transcript = video?.transcript;
 	const source = useMemo(() => {
 		if (!loadedId) return null;
 		const type = SOURCE_TYPES[videoPath?.split(".").pop()?.toLowerCase() ?? ""];
 		return {
 			type: "video" as const,
 			sources: [{ src: getStreamUrl(loadedId), ...(type && { type }) }],
+			tracks: [
+				...(subtitles ?? []).filter((s) => s.kind === "vtt" || s.kind === "srt").map((s) => ({
+					kind: "captions" as const,
+					label: languageName(s.language),
+					srclang: s.language || "und",
+					src: getSubtitleUrl(s.id),
+				})),
+				// Captions yui fetched from YouTube itself (only when there's no subtitle file).
+				...(transcript && transcript.source !== "subtitle" && transcript.source !== "none" ? [{
+					kind: "captions" as const,
+					label: `${languageName(transcript.language?.replace(/-orig$/, "") ?? "en")} (auto)`,
+					srclang: transcript.language?.replace(/-orig$/, "") || "en",
+					src: getTranscriptCaptionsUrl(loadedId),
+				}] : []),
+			],
 		};
-	}, [loadedId, videoPath]);
+	}, [loadedId, videoPath, subtitles, transcript]);
 
 	// Plyr swaps in its own <video> element when it loads a source, so React's
 	// media props never fire. Media events don't bubble, but they do pass through

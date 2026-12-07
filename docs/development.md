@@ -41,8 +41,13 @@ A channel folder can hold an `overrides.txt` for videos without an `.info.json`:
 { "force_channel_name": "Some Channel", "force_channel_id": "UC..." }
 ```
 
-After walking, the scan makes thumbnails with ffmpeg for new videos. Unchanged files
-are skipped, so repeat scans are fast.
+After walking, the scan reads subtitle files (`.vtt`, `.srt`) into the transcript
+search index and makes thumbnails with ffmpeg for new videos. Unchanged files are
+skipped, so repeat scans are fast.
+
+Videos without a subtitle file can get YouTube's captions from Manage → Missing info →
+Transcripts. They're saved in `data/transcripts/`, never next to the media, which may be
+read-only. Videos YouTube has no captions for are remembered and not asked for again.
 
 ## Database
 

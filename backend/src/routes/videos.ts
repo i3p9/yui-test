@@ -81,6 +81,7 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
       include: {
         subtitles: true,
         watchProgress: true,
+        transcript: { select: { source: true, language: true } },
       },
     });
 

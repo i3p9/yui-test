@@ -7,7 +7,7 @@ import { thumbnailsDir } from '../lib/paths.js';
 import { FastifyPluginAsync } from 'fastify';
 import { getPrismaClient } from '../lib/database.js';
 import { createReadStream } from 'fs';
-import { stat } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import path from 'path';
 import { loadConfig } from '../lib/config.js';
 
@@ -150,6 +150,27 @@ const streamRoutes: FastifyPluginAsync = async (fastify) => {
 
     // No thumbnail found
     return reply.code(404).send({ error: 'Thumbnail not found' });
+  });
+
+  // GET /api/stream/subtitles/:id - A subtitle file as WebVTT, for the player's captions
+  fastify.get('/subtitles/:id', async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const sub = Number.isInteger(id) ? await prisma.subtitle.findUnique({ where: { id } }) : null;
+    if (!sub || (sub.kind !== 'vtt' && sub.kind !== 'srt')) return reply.code(404).send({ error: 'Subtitle not found' });
+    let text: string;
+    try { text = await readFile(sub.path, 'utf-8'); } catch { return reply.code(404).send({ error: 'Subtitle file missing' }); }
+    // SRT differs from VTT only in the header and the decimal comma in timings.
+    if (sub.kind === 'srt') text = 'WEBVTT\n\n' + text.replace(/\r/g, '').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+    return reply.type('text/vtt; charset=utf-8').send(text);
+  });
+
+  // GET /api/stream/transcript/:videoId - Captions yui fetched or generated itself
+  fastify.get('/transcript/:videoId', async (request, reply) => {
+    const { videoId } = request.params as { videoId: string };
+    const transcript = await prisma.transcript.findUnique({ where: { videoId } });
+    if (!transcript || transcript.source === 'subtitle' || !transcript.path) return reply.code(404).send({ error: 'No captions' });
+    try { return reply.type('text/vtt; charset=utf-8').send(await readFile(transcript.path, 'utf-8')); }
+    catch { return reply.code(404).send({ error: 'Captions file missing' }); }
   });
 
   // Legacy endpoint for backwards compatibility (if needed)

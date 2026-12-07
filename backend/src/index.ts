@@ -21,6 +21,8 @@ import progressRoutes from "./routes/progress.js";
 import metadataRoutes from "./routes/metadata.js";
 import dangerRoutes from "./routes/danger.js";
 import searchRoutes from "./routes/search.js";
+import transcriptRoutes from "./routes/transcripts.js";
+import { captionFetcher } from "./services/caption-fetcher.js";
 import authRoutes from "./routes/auth.js";
 import { authMiddleware } from "./lib/auth.js";
 import { scanScheduler } from "./services/scan-scheduler.js";
@@ -28,6 +30,7 @@ import { MigrationService } from "./services/migration-service.js";
 import { enableWalMode, rewriteLegacyPaths } from "./lib/database.js";
 import { dataDir } from "./lib/paths.js";
 import { DatabaseService } from "./services/database-service.js";
+import { indexTranscripts } from "./services/transcript-indexer.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,6 +72,7 @@ await fastify.register(progressRoutes, { prefix: "/api/progress" });
 await fastify.register(metadataRoutes, { prefix: "/api/metadata" });
 await fastify.register(dangerRoutes, { prefix: "/api/danger" });
 await fastify.register(searchRoutes, { prefix: "/api/search" });
+await fastify.register(transcriptRoutes, { prefix: "/api/transcripts" });
 
 // The downloader is optional and isolated: disabled or failing, everything else keeps working.
 if (downloadsEnabled()) {
@@ -147,6 +151,7 @@ fastify.setNotFoundHandler((request, reply) => {
 
 fastify.addHook("onClose", async () => {
 	await scanScheduler.stop();
+	captionFetcher.stop();
 	try { await downloadService.stop(); } catch (error) { fastify.log.error(error, "Downloader did not stop cleanly"); }
 });
 
@@ -174,6 +179,10 @@ const start = async () => {
 			}
 		}
 		await scanScheduler.start();
+		// Libraries scanned before transcript search existed get indexed once, in the background.
+		void indexTranscripts()
+			.then((n) => n && console.log(`Indexed ${n} transcripts`))
+			.catch((error) => fastify.log.error(error, "Transcript indexing failed"));
 
 		const port = Number(process.env.PORT) || 3001;
 		await fastify.listen({

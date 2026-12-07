@@ -160,6 +160,7 @@ export interface VideoDetails extends Video {
 	mediaMtime: string | null;
 	missingOnDisk: boolean;
 	firstSeenAt: string;
+	transcript?: { source: string; language: string | null } | null;
 	subtitles: Array<{
 		id: number;
 		videoId: string;

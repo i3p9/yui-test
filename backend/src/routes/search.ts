@@ -96,6 +96,13 @@ const searchRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
+  // GET /api/search/transcripts?q=…&page=1 - Videos where the words are spoken
+  fastify.get('/transcripts', async (request, reply) => {
+    const { q, page = 1, limit = 20 } = request.query as { q?: string; page?: number; limit?: number };
+    if (!q || typeof q !== 'string') return reply.code(400).send({ error: 'Query parameter "q" is required' });
+    return searchService.searchTranscripts(q, Math.max(1, Number(page) || 1), Math.min(50, Math.max(1, Number(limit) || 20)));
+  });
+
   // GET /api/search/suggestions - Get search suggestions (future feature)
   fastify.get('/suggestions', async (request, reply) => {
     // Future: Popular searches, recent searches, etc.
