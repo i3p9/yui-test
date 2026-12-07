@@ -75,7 +75,7 @@ function TranscriptsRow() {
   }
   const f = status?.fetch
   const detail = error || f?.error ? <span className="text-red-400">{error || f?.error}</span>
-    : running ? `${f!.done.toLocaleString()} of ${f!.total.toLocaleString()} · ${f!.found.toLocaleString()} found`
+    : running ? f!.note ?? `${f!.done.toLocaleString()} of ${f!.total.toLocaleString()} · ${f!.found.toLocaleString()} found`
     : status && status.withText > 0 ? `${status.withText.toLocaleString()} searchable` : undefined
 
   return (

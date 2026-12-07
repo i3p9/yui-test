@@ -74,8 +74,8 @@ export function WatchPage() {
 	const [searchParams] = useSearchParams();
 	const startParam = searchParams.get("t");
 	const playerRef = useRef<any>(null);
-	const resumeAt = useRef(0);
-	const jumpTo = useRef(false); // an explicit ?t= is honoured even near the start or end
+	// Where to start: an explicit ?t= (always honoured) or saved progress (skipped near the ends).
+	const startAt = useRef<{ at: number; explicit: boolean } | null>(null);
 	const lastSaved = useRef(0);
 
 	const [video, setVideo] = useState<VideoDetails | null>(null);
@@ -109,9 +109,8 @@ export function WatchPage() {
 				getWatchProgress(videoId).catch(() => ({ progress: null })),
 			]);
 			const saved = progressData.progress;
-			resumeAt.current = startParam !== null ? Math.max(0, Number(startParam) || 0)
-				: saved && !saved.completed ? saved.positionSeconds : 0;
-			jumpTo.current = startParam !== null;
+			startAt.current = startParam !== null ? { at: Math.max(0, Number(startParam) || 0), explicit: true }
+				: saved && !saved.completed ? { at: saved.positionSeconds, explicit: false } : null;
 			setVideo(data);
 		} catch (err) {
 			setError(
@@ -165,14 +164,15 @@ export function WatchPage() {
 		saveProgress();
 	};
 
-	// Resume where the viewer left off (skipped near the very end).
-	const handleLoadedMetadata = () => {
+	// Some browsers (Safari especially) ignore a seek made as soon as metadata loads, so
+	// this runs again on canplay and playing until the position has actually taken.
+	const applyStart = () => {
 		const player = playerRef.current?.plyr;
-		const at = resumeAt.current;
-		resumeAt.current = 0;
-		if (player && jumpTo.current) player.currentTime = at;
-		else if (player && at > 5 && at < (player.duration || Infinity) - 10) player.currentTime = at;
-		jumpTo.current = false;
+		const start = startAt.current;
+		if (!player || !start) return;
+		if (!start.explicit && !(start.at > 5 && start.at < (player.duration || Infinity) - 10)) startAt.current = null;
+		else if (Math.abs(player.currentTime - start.at) < 2) startAt.current = null;
+		else player.currentTime = start.at;
 	};
 
 	// plyr-react rebuilds the player whenever `source` changes identity, so it
@@ -208,15 +208,15 @@ export function WatchPage() {
 	// Plyr swaps in its own <video> element when it loads a source, so React's
 	// media props never fire. Media events don't bubble, but they do pass through
 	// ancestors in the capture phase, so listen on the box we own.
-	const handlers = useRef({ handleTimeUpdate, handleLoadedMetadata, saveProgress });
-	handlers.current = { handleTimeUpdate, handleLoadedMetadata, saveProgress };
+	const handlers = useRef({ handleTimeUpdate, applyStart, saveProgress });
+	handlers.current = { handleTimeUpdate, applyStart, saveProgress };
 	const playerBox = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const box = playerBox.current;
 		if (!box) return;
 		const listeners: [string, () => void][] = [
 			["timeupdate", () => handlers.current.handleTimeUpdate()],
-			["loadedmetadata", () => handlers.current.handleLoadedMetadata()],
+			...(["loadedmetadata", "canplay", "playing"] as const).map((type): [string, () => void] => [type, () => handlers.current.applyStart()]),
 			["pause", () => handlers.current.saveProgress()],
 		];
 		listeners.forEach(([type, fn]) => box.addEventListener(type, fn, true));
