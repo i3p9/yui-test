@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, getTranscriptStatus, importLikedOrder,
-  startCaptionFetch, startChannelImageDownload, startMetadataFetch, stopCaptionFetch, type LikedOrderStatus, type TranscriptStatus,
+  getMissingCaptionList, startCaptionFetch, startChannelImageDownload, startMetadataFetch, stopCaptionFetch, type LikedOrderStatus, type TranscriptStatus,
 } from '../lib/api'
 import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
 import { Button, Checkbox, Row, Section } from './ui'
+import { saveText } from '../lib/save-text'
 
 const err = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 const Missing = ({ n }: { n: number }) =>
@@ -83,7 +84,11 @@ function TranscriptsRow() {
       {status && !running && <Missing n={status.untried} />}
       {running
         ? <Button onClick={() => act(stopCaptionFetch)}>Stop</Button>
-        : <Button title="Download YouTube's captions" onClick={() => act(startCaptionFetch)} disabled={!status?.untried}>Fetch</Button>}
+        : <>
+            <Button title="Videos still without captions, as a list for yt-dlp -a" disabled={!status?.untried}
+              onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))}>List</Button>
+            <Button title="Download YouTube's captions" onClick={() => act(startCaptionFetch)} disabled={!status?.untried}>Fetch</Button>
+          </>}
     </Row>
   )
 }

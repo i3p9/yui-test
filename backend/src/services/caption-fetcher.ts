@@ -11,6 +11,9 @@ import { runYtDlp, type ProcessResult } from "./yt-dlp-runner.js";
 
 // Captions will never come for these; record that so they aren't asked for again.
 const GONE = /video unavailable|private video|has been removed|members-only|account .* terminated|not available in your country|no longer available/i;
+// Uploaded captions first, then the auto captions ("en", translated when the video is in
+// another language). en-US/en-GB only exist when someone uploaded them.
+const CAPTION_LANGS = ["en-US", "en-GB", "en"];
 const LIMITED = /http error 429|too many requests|sign in to confirm|rate.?limit/i;
 
 export interface CaptionFetchState {
@@ -42,35 +45,52 @@ class CaptionFetcher {
 		this.stopper?.abort();
 	}
 
+	/** Index a caption file in the transcripts folder, named <id>.<language>.vtt */
+	private async index(videoId: string, file: string): Promise<void> {
+		const path = join(transcriptsDir(), file);
+		const lines = chunkLines(parseSubtitles(await readFile(path, "utf-8")));
+		await save(videoId, { source: "youtube", language: file.slice(videoId.length + 1, -4), path, fileSize: (await stat(path)).size }, lines);
+		this.state.found++;
+	}
+
 	/** One yt-dlp call for a video's English captions; returns the best file it wrote, if any. */
 	private async download(videoId: string, temp: string, cookies: string, signal: AbortSignal) {
 		await rm(temp, { recursive: true, force: true });
 		await mkdir(temp, { recursive: true });
 		const result = await runYtDlp([
 			"--skip-download", "--write-subs", "--write-auto-subs",
-			// "en" is the auto captions (translated when the video is in another language);
-			// en-US/en-GB only exist when someone uploaded captions. Each extra track is another request.
-			"--sub-langs", "en,en-US,en-GB", "--sub-format", "vtt",
+			// Only these few tracks: each extra one is another request to YouTube.
+			"--sub-langs", CAPTION_LANGS.join(","), "--sub-format", "vtt",
 			"-o", join(temp, "%(id)s.%(ext)s"),
 			...(existsSync(cookies) ? ["--cookies", cookies] : []),
 			"--", `https://www.youtube.com/watch?v=${videoId}`,
 		], { signal, timeoutMs: 120_000 });
 		const files = signal.aborted ? [] : (await readdir(temp)).filter((f) => f.startsWith(videoId) && f.endsWith(".vtt"));
-		// Uploaded captions first, then the auto captions.
-		const best = ["en-US", "en-GB", "en"].map((l) => `${videoId}.${l}.vtt`).find((f) => files.includes(f)) ?? files.sort()[0];
+		const best = CAPTION_LANGS.map((l) => `${videoId}.${l}.vtt`).find((f) => files.includes(f)) ?? files.sort()[0];
 		return { result, best };
 	}
 
 	private async run(signal: AbortSignal): Promise<void> {
 		const prisma = getPrismaClient();
-		const videos = await prisma.video.findMany({
-			where: { missingOnDisk: false, transcript: null, subtitles: { none: {} } },
-			select: { videoId: true, title: true },
-			orderBy: { uploadDate: "desc" },
-		});
+		let videos = await missingVideos();
 		this.state.total = videos.length;
 		const temp = join(transcriptsDir(), ".incoming");
 		await mkdir(temp, { recursive: true });
+
+		// Caption files already in the folder (e.g. fetched on another machine) go in first.
+		const present = new Set(await readdir(transcriptsDir()));
+		const local = new Map<string, string>();
+		for (const { videoId } of videos) {
+			const file = CAPTION_LANGS.map((l) => `${videoId}.${l}.vtt`).find((f) => present.has(f));
+			if (file) local.set(videoId, file);
+		}
+		for (const [videoId, file] of local) {
+			if (signal.aborted) return;
+			await this.index(videoId, file);
+			this.state.done++;
+		}
+		if (local.size) console.log(`Captions: imported ${local.size} from ${transcriptsDir()}`);
+		videos = videos.filter((v) => !local.has(v.videoId));
 		const cookies = join(downloadsDir(), "cookies.txt");
 		let failedInARow = 0;
 
@@ -99,14 +119,10 @@ class CaptionFetcher {
 			}
 
 			if (best) {
-				const language = best.slice(videoId.length + 1, -4);
-				const path = join(transcriptsDir(), best);
-				await rename(join(temp, best), path);
-				const lines = chunkLines(parseSubtitles(await readFile(path, "utf-8")));
-				await save(videoId, { source: "youtube", language, path, fileSize: (await stat(path)).size }, lines);
-				this.state.found++;
+				await rename(join(temp, best), join(transcriptsDir(), best));
+				await this.index(videoId, best);
 				failedInARow = 0;
-				console.log(`Captions for ${videoId}: found (${language})`);
+				console.log(`Captions for ${videoId}: found (${best.slice(videoId.length + 1, -4)})`);
 			} else if (!result!.error || GONE.test(result!.error)) {
 				await save(videoId, { source: "none", language: null, path: "", fileSize: null }, []);
 				failedInARow = 0;
@@ -150,6 +166,15 @@ async function save(videoId: string, transcript: { source: string; language: str
 }
 
 export const captionFetcher = new CaptionFetcher();
+
+/** Videos with neither a subtitle file nor a transcript yet, newest first. */
+export function missingVideos() {
+	return getPrismaClient().video.findMany({
+		where: { missingOnDisk: false, transcript: null, subtitles: { none: {} } },
+		select: { videoId: true, title: true },
+		orderBy: { uploadDate: "desc" },
+	});
+}
 
 /** How many videos have searchable text, how many YouTube had nothing for, and how many are left to try. */
 export async function transcriptStatus() {

@@ -387,6 +387,7 @@ export interface TranscriptStatus {
 }
 export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
+export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
 export const stopCaptionFetch = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
 
 export const searchFull = (

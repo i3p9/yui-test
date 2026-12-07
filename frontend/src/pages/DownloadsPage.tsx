@@ -6,6 +6,7 @@ import { downloads, type DownloadRun, type DownloadSettings, type DownloadSource
 import type { Library } from '../types';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatBytes, plural, timeAgo } from '../utils/format';
+import { saveText } from '../lib/save-text';
 import { Button, Checkbox, Drawer, ErrorBanner, Field, IconButton, Input, Menu, Notice, Page, PageHeader, ProgressBar,
   Row, Section, Select, StatusBadge } from '../components/ui';
 
@@ -326,13 +327,6 @@ function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSet
     {showImport ? <ImportForm libraries={libraries} onDone={onSaved} />
       : <Button variant="ghost" onClick={() => setShowImport(true)}>Import from yt-dlp lists…</Button>}
   </div>;
-}
-
-function saveText(name: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: name });
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 function ImportForm({ libraries, onDone }: { libraries: Library[]; onDone: () => void }) {
