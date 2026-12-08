@@ -3,7 +3,7 @@ import { getThumbnailUrl, type TranscriptHit } from '../lib/api'
 import { formatDuration } from '../utils/format'
 
 /** "…the \u0001battery\u0002 dies…" → text with the match highlighted. */
-function Snippet({ text }: { text: string }) {
+export function Snippet({ text }: { text: string }) {
   return (
     <>
       {text.split('\u0001').map((part, i) => {
