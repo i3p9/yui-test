@@ -11,9 +11,9 @@ import { runYtDlp, type ProcessResult } from "./yt-dlp-runner.js";
 
 // Captions will never come for these; record that so they aren't asked for again.
 const GONE = /video unavailable|private video|has been removed|members-only|account .* terminated|not available in your country|no longer available/i;
-// Uploaded captions first, then the auto captions ("en", translated when the video is in
-// another language). en-US/en-GB only exist when someone uploaded them.
-const CAPTION_LANGS = ["en-US", "en-GB", "en"];
+// Uploaded captions first, then YouTube's own speech captions (en-orig). "en" is uploaded or
+// a translation of the auto captions; YouTube has refused translations since Dec 2026.
+const CAPTION_LANGS = ["en-US", "en-GB", "en", "en-orig"];
 const LIMITED = /http error 429|too many requests|sign in to confirm|rate.?limit/i;
 
 export interface CaptionFetchState {

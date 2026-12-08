@@ -14,15 +14,16 @@ import { ScanOrchestrator } from '../src/services/scan-orchestrator.js';
 import { SearchService } from '../src/services/search-service.js';
 import { captionFetcher, transcriptStatus } from '../src/services/caption-fetcher.js';
 
-// aaa has captions, bbb is gone from YouTube, ccc is refused this time,
-// ddd's captions were fetched elsewhere and are already in the folder.
+// aaa has auto captions (YouTube refuses the "en" translation of them), bbb is gone
+// from YouTube, ccc is refused this time, ddd's captions were fetched elsewhere and are already in the folder.
 const FAKE_YTDLP = `#!/bin/sh
 for last; do :; done
 out=""; prev=""
 for a; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
 dir=$(dirname "$out")
 case "$last" in
-  *aaaaaaaaaaa) printf 'WEBVTT\\n\\n00:00:05.000 --> 00:00:07.000\\nthe quarterly earnings call\\n' > "$dir/aaaaaaaaaaa.en.vtt" ;;
+  *aaaaaaaaaaa) printf 'WEBVTT\\n\\n00:00:05.000 --> 00:00:07.000\\nthe quarterly earnings call\\n' > "$dir/aaaaaaaaaaa.en-orig.vtt"
+    echo "ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests" >&2; exit 1 ;;
   *bbbbbbbbbbb) echo "ERROR: [youtube] bbbbbbbbbbb: Video unavailable" >&2; exit 1 ;;
   *ddddddddddd) touch "$dir/../asked-for-ddd"; exit 1 ;;
   *) echo "ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests" >&2; exit 1 ;;
