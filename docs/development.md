@@ -49,7 +49,7 @@ Videos without a subtitle file can get YouTube's captions from Manage → Missin
 Transcripts. They're saved in `data/transcripts/`, never next to the media, which may be
 read-only. Videos YouTube has no captions for are remembered and not asked for again.
 If YouTube refuses the server, fetch them on another machine: **List** saves the missing
-videos for `yt-dlp -a`, and `<id>.en.vtt` files copied into `data/transcripts/` are
+videos for `yt-dlp -a`, and `<id>.en-orig.vtt` (or `.en.vtt`) files copied into `data/transcripts/` are
 imported on the next Fetch without asking YouTube.
 
 ## Database
