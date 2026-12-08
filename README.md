@@ -39,15 +39,15 @@ docker compose up -d
 ```
 
 Open http://localhost:3001 and add `/media` (or a folder inside it) as a library.
-Updating and backups are in [DEPLOYMENT.md](DEPLOYMENT.md).
+Updating and backups are in [docs/deployment.md](docs/deployment.md).
 
 ## Configuration
 
-| Variable | Default | |
-|---|---|---|
-| `AUTH_PASSWORD` | | Password for the web UI |
-| `DOWNLOADS_ENABLED` | `true` | `false` hides the Downloads page |
-| `DATA_DIR` | `/data` | Where yui keeps its config, database and thumbnails |
+| Variable            | Default |                                                     |
+| ------------------- | ------- | --------------------------------------------------- |
+| `AUTH_PASSWORD`     |         | Password for the web UI                             |
+| `DOWNLOADS_ENABLED` | `true`  | `false` hides the Downloads page                    |
+| `DATA_DIR`          | `/data` | Where yui keeps its config, database and thumbnails |
 
 ## Folder layout
 
