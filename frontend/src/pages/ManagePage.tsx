@@ -2,14 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getScanHistory, getVideoStats } from '../lib/api'
 import { ACCENTS, getAccent, setAccent, type Accent } from '../lib/accent'
-import { THEMES, getTheme, setTheme, type Theme } from '../lib/theme'
 import type { ScanLog, VideoStats } from '../types'
 import { LibraryManager } from '../components/LibraryManager'
 import { ScanButton, ScanProgressPanel, useScanStatus } from '../components/ScanStatus'
 import { ScanSection } from '../components/ScanSection'
 import { MissingInfoSection } from '../components/MissingInfoSection'
 import { ResetRow } from '../components/ResetRow'
-import { buttonClass, cx, Page, PageHeader, Row, Section, Select } from '../components/ui'
+import { buttonClass, cx, Page, PageHeader, Row, Section } from '../components/ui'
 import { formatBytes, plural, timeAgo } from '../utils/format'
 
 export function ManagePage() {
@@ -46,21 +45,11 @@ export function ManagePage() {
         <ScanSection history={history} onRefresh={refresh} />
         <MissingInfoSection key={refreshKey} />
         <Section title="Appearance">
-          <Row label="Theme"><ThemePicker /></Row>
           <Row label="Accent colour"><AccentPicker /></Row>
         </Section>
         <Section><ResetRow onReset={refresh} /></Section>
       </div>
     </Page>
-  )
-}
-
-function ThemePicker() {
-  const [theme, set] = useState<Theme>(getTheme)
-  return (
-    <Select aria-label="Theme" value={theme} onChange={(e) => { const t = e.target.value as Theme; setTheme(t); set(t) }}>
-      {THEMES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-    </Select>
   )
 }
 

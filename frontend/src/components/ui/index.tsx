@@ -1,6 +1,6 @@
 // Small shared UI pieces. Quiet and square: 1px hairlines, sentence case, one
 // accent for the primary action and progress. See Conventions in docs/development.md.
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode, SelectHTMLAttributes } from 'react'
 import { cloneElement, forwardRef, isValidElement, useEffect, useId, useRef, useState } from 'react'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -121,7 +121,7 @@ export const buttonClass = (variant: keyof typeof buttonVariants = 'secondary', 
   buttonVariants[variant])
 
 /** Square icon-only button. Always pass aria-label. */
-export function IconButton({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function IconButton({ className, ...props }: ComponentPropsWithRef<'button'>) {
   return <button type="button" {...props} className={cx(
     'inline-flex h-8 w-8 flex-shrink-0 items-center justify-center text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-40 [&>svg]:h-[18px] [&>svg]:w-[18px]',
     className)} />
@@ -166,24 +166,35 @@ export function Menu({ label: text, items, className, icon, active, buttonClassN
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  // Keyboard like a native menu: focus goes in, arrows move, Escape returns to the button.
+  const itemsIn = () => [...(box.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)') ?? [])]
+  useEffect(() => { if (open) itemsIn()[0]?.focus() }, [open])
+  const onMenuKey = (e: ReactKeyboardEvent) => {
+    const list = itemsIn()
+    const at = list.indexOf(document.activeElement as HTMLButtonElement)
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: list.length - 1 }[e.key]
+    if (to !== undefined) { e.preventDefault(); list[(to + list.length) % list.length]?.focus() }
+    else if (e.key === 'Tab') setOpen(false)
+  }
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
   }, [open])
   return (
     <div ref={box} className={cx('relative', className)}>
-      <IconButton aria-label={text} title={text} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+      <IconButton ref={button} aria-label={text} title={text} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
         className={cx(active && 'bg-zinc-900 text-white', buttonClassName)}>
         {icon ?? <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>}
       </IconButton>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-40 mt-1 min-w-44 border border-zinc-700 bg-zinc-900 py-1 shadow-xl shadow-black/50">
+        <div role="menu" onKeyDown={onMenuKey} className="absolute right-0 top-full z-40 mt-1 min-w-44 border border-zinc-700 bg-zinc-900 py-1 shadow-xl shadow-black/50">
           {items.filter(Boolean).map((item, i) => item && (
-            <button key={i} role="menuitem" type="button" disabled={item.disabled}
+            <button key={i} role="menuitem" type="button" tabIndex={-1} disabled={item.disabled}
               onClick={() => { setOpen(false); item.onSelect() }}
               className={cx('block w-full px-3 py-2 text-left text-sm hover:bg-zinc-800 disabled:opacity-40', item.danger ? 'text-red-400' : 'text-zinc-200')}>
               {item.label}

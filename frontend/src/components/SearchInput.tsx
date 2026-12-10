@@ -26,7 +26,7 @@ const at = (ms: number) => Math.floor(ms / 1000);
 
 function VideoThumb({ videoId, show }: { videoId: string; show: boolean }) {
   return (
-    <div className="aspect-video w-24 flex-shrink-0 bg-zinc-800">
+    <div className="aspect-video w-20 flex-shrink-0 bg-zinc-800 sm:w-24">
       {show && <img src={getThumbnailUrl(videoId, 'small')} alt="" loading="lazy" className="h-full w-full object-cover" />}
     </div>
   );
@@ -104,6 +104,17 @@ export function SearchInput() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const spokenRow = ({ video, matches }: TranscriptHit, heading?: string): Row => ({
+    key: `t${video.videoId}`, to: `/watch/${video.videoId}?t=${at(matches[0].startMs)}`, heading,
+    title: video.title, thumb: <VideoThumb videoId={video.videoId} show={!!(video.hasThumbnails || video.thumbnailPath)} />,
+    meta: (
+      <span className="flex gap-2">
+        <span className="flex-shrink-0 text-zinc-300">{formatDuration(at(matches[0].startMs))}</span>
+        <span className="truncate"><Snippet text={matches[0].snippet} /></span>
+      </span>
+    ),
+  });
+  // "All" matches the results page: titles and channels, then the top things said.
   const rows: Row[] = tab === 'all'
     ? [
         ...(results?.channels ?? []).map((c, i): Row => ({
@@ -116,21 +127,13 @@ export function SearchInput() {
           ),
         })),
         ...(results?.videos ?? []).map((v, i): Row => ({
-          key: `v${v.videoId}`, to: `/watch/${v.videoId}`, heading: i === 0 && results?.channels.length ? 'Videos' : undefined,
+          key: `v${v.videoId}`, to: `/watch/${v.videoId}`, heading: i === 0 && (results?.channels.length || spoken?.length) ? 'Videos' : undefined,
           title: v.title, thumb: <VideoThumb videoId={v.videoId} show={!!(v.hasThumbnails || v.thumbnailPath)} />,
           meta: [v.uploader, formatUploadDate(v.uploadDate), v.durationSeconds ? formatDuration(v.durationSeconds) : null].filter(Boolean).join(' • '),
         })),
+        ...(spoken ?? []).slice(0, 2).map((hit, i) => spokenRow(hit, i === 0 ? 'Said in videos' : undefined)),
       ]
-    : (spoken ?? []).map(({ video, matches }): Row => ({
-        key: `t${video.videoId}`, to: `/watch/${video.videoId}?t=${at(matches[0].startMs)}`,
-        title: video.title, thumb: <VideoThumb videoId={video.videoId} show={!!(video.hasThumbnails || video.thumbnailPath)} />,
-        meta: (
-          <span className="flex gap-2">
-            <span className="flex-shrink-0 text-zinc-300">{formatDuration(at(matches[0].startMs))}</span>
-            <span className="truncate"><Snippet text={matches[0].snippet} /></span>
-          </span>
-        ),
-      }));
+    : (spoken ?? []).map((hit) => spokenRow(hit));
 
   const close = () => {
     setIsOpen(false);
@@ -201,16 +204,18 @@ export function SearchInput() {
       </div>
 
       {isOpen && results && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 border border-zinc-700 bg-zinc-900 shadow-xl shadow-black/50">
+        // Phones: the full screen width just under the header, so titles have room.
+        <div className="fixed inset-x-0 top-14 z-50 border-y border-zinc-700 bg-zinc-900 shadow-xl shadow-black/50 sm:absolute sm:inset-x-0 sm:top-full sm:mt-2 sm:border-x">
           <div className="flex gap-2 border-b border-zinc-800 p-2" role="group" aria-label="Search in">
             {([['all', 'All'], ['transcripts', 'Transcripts']] as const).map(([key, label]) => (
               <Chip key={key} size="sm" active={tab === key} onMouseDown={(e) => e.preventDefault()} onClick={() => switchTab(key)}>
                 {label}
+                {key === 'transcripts' && spokenTotal > 0 && <span className="ml-1.5 tabular-nums opacity-60">{spokenTotal}</span>}
               </Chip>
             ))}
           </div>
 
-          <div id="search-results" role="listbox" aria-label="Results" className="max-h-96 overflow-y-auto">
+          <div id="search-results" role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto sm:max-h-96">
             {rows.map((row, i) => (
               <div key={row.key}>
                 {row.heading && <div className="px-4 pb-1 pt-3 text-xs font-medium text-zinc-500">{row.heading}</div>}
@@ -227,7 +232,7 @@ export function SearchInput() {
                 >
                   {row.thumb}
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{row.title}</div>
+                    <div className="line-clamp-2 text-sm font-medium sm:truncate">{row.title}</div>
                     <div className="truncate text-xs tabular-nums text-zinc-400">{row.meta}</div>
                   </div>
                 </button>
@@ -235,13 +240,7 @@ export function SearchInput() {
             ))}
             {rows.length === 0 && (
               <div className="px-4 py-6 text-center text-sm text-zinc-400">
-                {tab === 'transcripts' ? 'No transcripts mention this' : 'No titles or channels match'}
-                {tab === 'all' && spokenTotal > 0 && (
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => switchTab('transcripts')}
-                    className="mt-2 block w-full font-medium text-zinc-100 hover:underline">
-                    Said in {plural(spokenTotal, 'video')}
-                  </button>
-                )}
+                {tab === 'transcripts' ? 'No transcripts mention this' : 'No results'}
               </div>
             )}
           </div>

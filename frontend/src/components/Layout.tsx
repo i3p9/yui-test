@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { SearchInput } from "./SearchInput";
 import { getHealth } from "../lib/api";
 import { Logo, Menu } from "./ui";
+import { THEMES, getTheme, setTheme } from "../lib/theme";
 
 interface LayoutProps {
 	children: React.ReactNode;
@@ -64,9 +65,13 @@ export function Layout({ children }: LayoutProps) {
 	const navigate = useNavigate();
 	// Setting up the library is for whoever runs yui, so it sits in a menu, not the main nav.
 	const adminActive = /^\/(manage|downloads)/.test(location.pathname);
+	// Theme is for everyone, so it lives here too, not only in Manage.
+	const [theme, setThemeState] = useState(getTheme);
+	const nextTheme = THEMES[(THEMES.findIndex((t) => t.id === theme) + 1) % THEMES.length];
 	const adminMenu = (
-		<Menu label="Library settings" active={adminActive} buttonClassName="h-10! w-10! text-zinc-300 [&>svg]:h-6! [&>svg]:w-6!" icon={<ManageIcon className="h-6 w-6" filled={adminActive} />}
+		<Menu label="Settings" active={adminActive} buttonClassName="h-10! w-10! text-zinc-300 [&>svg]:h-6! [&>svg]:w-6!" icon={<ManageIcon className="h-6 w-6" filled={adminActive} />}
 			items={[
+				{ label: `Theme: ${THEMES.find((t) => t.id === theme)?.label}`, onSelect: () => { setTheme(nextTheme.id); setThemeState(nextTheme.id); } },
 				downloadsEnabled && { label: "Downloads", onSelect: () => navigate("/downloads") },
 				{ label: "Manage library", onSelect: () => navigate("/manage") },
 			]} />

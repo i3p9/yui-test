@@ -51,7 +51,7 @@ function VideoDetailsRow() {
     <Row label="Video details" detail={error ? <span className="text-red-400">{error}</span>
       : running ? `${run.metadataFetched ?? 0} of ${run.metadataTotal ?? 0} fetched${run.metadataFailed ? ` · ${run.metadataFailed} failed` : ''}` : undefined}>
       {stats && !running && !missing ? <Complete />
-        : <Button onClick={start} disabled={!stats || running}>{running ? 'Fetching…' : `Fetch ${missing.toLocaleString()}`}</Button>}
+        : <Button onClick={start} disabled={!stats || running}>{running ? 'Fetching…' : `Fetch ${missing.toLocaleString()} from YouTube`}</Button>}
     </Row>
   )
 }
@@ -88,7 +88,7 @@ function TranscriptsRow() {
             <Button disabled={!status} onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))}>
               Save list for yt-dlp
             </Button>
-            <Button onClick={() => act(startCaptionFetch)} disabled={!status}>Fetch {status?.untried.toLocaleString()}</Button>
+            <Button onClick={() => act(startCaptionFetch)} disabled={!status}>Fetch {status?.untried.toLocaleString()} from YouTube</Button>
           </>}
     </Row>
   )
@@ -119,7 +119,7 @@ function ChannelArtRow() {
       : running ? `${status.processed} of ${status.totalEligible}${status.currentChannel ? ` · ${status.currentChannel}` : ''}`
       : <Checkbox className="mt-1.5 text-xs! text-zinc-400!" label="Include channels with under 5 videos" checked={all} onChange={(e) => setAll(e.target.checked)} />}>
       {status && !running && !status.missingEither ? <Complete />
-        : <Button onClick={start} disabled={!status || running}>{running ? 'Downloading…' : `Download ${status?.missingEither.toLocaleString() ?? ''}`}</Button>}
+        : <Button onClick={start} disabled={!status || running}>{running ? 'Downloading…' : `Get ${status?.missingEither.toLocaleString() ?? ''} from YouTube`}</Button>}
     </Row>
   )
 }

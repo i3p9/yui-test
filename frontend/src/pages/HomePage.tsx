@@ -118,7 +118,7 @@ export function HomePage() {
                 <VideoCard video={video} progress={percent} />
                 <button type="button" aria-label={`Remove “${video.title}” from Continue watching`} title="Remove"
                   onClick={() => remove(index)}
-                  className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center bg-[#000]/75 text-[#fff] hover:bg-[#000] md:opacity-0 md:group-hover/resume:opacity-100 md:focus-visible:opacity-100">
+                  className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center bg-[#000]/75 text-[#fff] hover:bg-[#000] md:opacity-0 md:group-hover/resume:opacity-100 md:focus-visible:opacity-100">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
               </div>
