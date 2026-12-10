@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { getChannelBannerUrl, getChannelVideos } from '../lib/api'
 import { VideoGrid, FeedFooter } from '../components/VideoGrid'
 import { ChannelAvatar } from '../components/ChannelCard'
-import { Page, PageHeader, Spinner, ErrorBanner } from '../components/ui'
+import { Page, PageHeader, Spinner, ErrorBanner, Chip, ChipRow } from '../components/ui'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { Channel } from '../types'
@@ -84,15 +84,12 @@ export function ChannelVideosPage() {
         title={channel.name}
         meta={plural(channel.videoCount, 'video')}
       />
-      <div role="tablist" aria-label="Sort videos" className="mb-5 flex gap-2">
+      <ChipRow label="Sort videos" className="mb-5">
         {SORTS.map(([value, label]) => (
-          <button key={value} type="button" role="tab" aria-selected={sort === value}
-            onClick={() => { setSort(value); setPage(1) }} // page 1 replaces the list
-            className={`h-8 px-3 text-sm font-medium transition-colors ${sort === value ? 'bg-white text-black' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700'}`}>
-            {label}
-          </button>
+          // page 1 replaces the list
+          <Chip key={value} active={sort === value} onClick={() => { setSort(value); setPage(1) }}>{label}</Chip>
         ))}
-      </div>
+      </ChipRow>
 
       <VideoGrid videos={videos} loading={loading} hideChannel />
       <div ref={sentinelRef} />

@@ -31,6 +31,28 @@ export function PageHeader({ title, meta, actions, icon }: {
   )
 }
 
+/** A filter or view switch, like YouTube's chips. Several sit in a ChipRow. */
+export function Chip({ active, size = 'md', className, children, ...props }:
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & { active: boolean; size?: 'sm' | 'md' }) {
+  return (
+    <button type="button" aria-pressed={active} {...props}
+      className={cx('flex-shrink-0 whitespace-nowrap px-3 text-sm font-medium transition-colors', size === 'sm' ? 'h-7' : 'h-8',
+        active ? 'bg-white text-black' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700', className)}>
+      {children}
+    </button>
+  )
+}
+
+/** One scrolling line of chips that runs edge to edge on small screens. */
+export function ChipRow({ label: text, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div role="group" aria-label={text}
+      className={cx('-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:-mx-6 md:px-6 [scrollbar-width:none]', className)}>
+      {children}
+    </div>
+  )
+}
+
 /** A titled group of rows. The title sits above a single hairline panel. */
 export function Section({ title, actions, children, className, id }: {
   title?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string; id?: string

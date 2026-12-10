@@ -5,7 +5,7 @@ import { TranscriptResults } from "../components/TranscriptResults";
 import { VideoGrid } from "../components/VideoGrid";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { ChannelCard } from "../components/ChannelCard";
-import { Page, PageHeader, Spinner, ErrorBanner, EmptyState, Button } from "../components/ui";
+import { Page, PageHeader, Spinner, ErrorBanner, EmptyState, Button, Chip, ChipRow } from "../components/ui";
 
 const SearchIcon = () => (
 	<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -13,7 +13,7 @@ const SearchIcon = () => (
 	</svg>
 );
 
-const subheading = "mb-3 flex items-baseline gap-2 text-lg font-semibold";
+const subheading = "mb-3 text-lg font-semibold";
 
 interface SearchResults {
 	query: string;
@@ -141,7 +141,7 @@ export function SearchPage() {
 	}
 
 	const tabs = [
-		{ key: "all", label: "All", count: results?.totalResults },
+		{ key: "all", label: "All", count: results && spoken ? results.totalResults + spoken.total : undefined },
 		{ key: "channels", label: "Channels", count: results?.results.channels.total },
 		{ key: "videos", label: "Videos", count: results?.results.videos.total },
 		{ key: "transcripts", label: "Transcripts", count: spoken?.total },
@@ -157,34 +157,15 @@ export function SearchPage() {
 
 	return (
 		<Page>
-			<PageHeader
-				title={<span className='normal-case'>&ldquo;{query}&rdquo;</span>}
-				meta={
-					loading
-						? "Searching…"
-						: type === "transcripts" && spoken
-						? `${spoken.total} ${spoken.total === 1 ? "video" : "videos"}`
-						: results
-						? `${results.totalResults} results`
-						: undefined
-				}
-				actions={
-					results &&
-					!loading &&
-					tabs.map((t) => (
-						<button
-							key={t.key}
-							type='button'
-							aria-pressed={type === t.key}
-							onClick={() => handleTypeChange(t.key)}
-							className={`inline-flex h-8 items-center gap-1.5 px-3 text-sm font-medium transition-colors ${type === t.key ? "bg-white text-black" : "bg-zinc-800 text-zinc-100 hover:bg-zinc-700"}`}
-						>
-							{t.label}
-							<span className='tabular-nums opacity-60'>{t.count}</span>
-						</button>
-					))
-				}
-			/>
+			<PageHeader title={<span className='normal-case'>&ldquo;{query}&rdquo;</span>} />
+			<ChipRow label='Search in' className='mb-6'>
+				{tabs.map((t) => (
+					<Chip key={t.key} active={type === t.key} onClick={() => handleTypeChange(t.key)}>
+						{t.label}
+						{t.count !== undefined && <span className='ml-1.5 tabular-nums opacity-60'>{t.count}</span>}
+					</Chip>
+				))}
+			</ChipRow>
 
 			{loading && <Spinner label='Searching' />}
 			{error && <ErrorBanner>{error}</ErrorBanner>}
@@ -194,12 +175,7 @@ export function SearchPage() {
 					{(type === "all" || type === "channels") &&
 						results.results.channels.items.length > 0 && (
 							<section>
-								<h2 className={subheading}>
-									Channels
-									<span className='tabular-nums text-xs font-normal text-zinc-500'>
-										{results.results.channels.total}
-									</span>
-								</h2>
+								<h2 className={subheading}>Channels</h2>
 								<div className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
 									{results.results.channels.items.map((channel) => (
 										<ChannelCard key={channel.uploaderId} channel={channel} />
@@ -211,16 +187,23 @@ export function SearchPage() {
 					{(type === "all" || type === "videos") &&
 						results.results.videos.items.length > 0 && (
 							<section>
-								<h2 className={subheading}>
-									Videos
-									<span className='tabular-nums text-xs font-normal text-zinc-500'>
-										{results.results.videos.total}
-									</span>
-								</h2>
+								<h2 className={subheading}>Videos</h2>
 								<VideoGrid videos={results.results.videos.items} />
 								{pager}
 							</section>
 						)}
+
+					{type === "all" && spoken && spoken.items.length > 0 && (
+						<section>
+							<h2 className={subheading}>Said in videos</h2>
+							<TranscriptResults items={spoken.items.slice(0, 3)} />
+							{spoken.total > 3 && (
+								<Button size='sm' className='mt-4' onClick={() => handleTypeChange("transcripts")}>
+									See all {spoken.total}
+								</Button>
+							)}
+						</section>
+					)}
 
 					{type === "transcripts" && spoken && (
 						spoken.items.length > 0
@@ -228,7 +211,7 @@ export function SearchPage() {
 							: <EmptyState icon={<SearchIcon />} title='No transcripts mention this' />
 					)}
 
-					{type !== "transcripts" && results.totalResults === 0 && (
+					{type !== "transcripts" && results.totalResults === 0 && !(type === "all" && spoken?.total) && (
 						<EmptyState icon={<SearchIcon />} title='No results' />
 					)}
 				</div>

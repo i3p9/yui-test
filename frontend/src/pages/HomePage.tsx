@@ -5,21 +5,11 @@ import { VideoGrid, FeedFooter } from '../components/VideoGrid'
 import { VideoCard, type VideoCardData } from '../components/VideoCard'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { Page, ErrorBanner } from '../components/ui'
+import { Page, ErrorBanner, Chip, ChipRow } from '../components/ui'
 import { Welcome } from '../components/Welcome'
 import type { Channel } from '../types'
 
 const heading = 'mb-3 text-lg font-semibold'
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active}
-      className={`h-8 flex-shrink-0 whitespace-nowrap px-3 text-sm font-medium transition-colors ${
-        active ? 'bg-white text-black' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700'}`}>
-      {children}
-    </button>
-  )
-}
 
 export function HomePage() {
   useDocumentTitle(null)
@@ -75,12 +65,12 @@ export function HomePage() {
   return (
     <Page>
       {channels.length > 1 && (
-        <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 md:-mx-6 md:px-6 [scrollbar-width:none]" role="toolbar" aria-label="Filter by channel">
+        <ChipRow label="Filter by channel" className="mb-5">
           <Chip active={!channelId} onClick={() => selectChannel(null)}>All</Chip>
           {channels.map((c) => (
             <Chip key={c.uploaderId} active={c.uploaderId === channelId} onClick={() => selectChannel(c.uploaderId)}>{c.name}</Chip>
           ))}
-        </div>
+        </ChipRow>
       )}
 
       {!channelId && resume.length > 0 && (

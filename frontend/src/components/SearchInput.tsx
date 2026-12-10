@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
-import { plural, formatDuration } from '../utils/format';
-import { useNavigate } from 'react-router-dom';
+import { plural, formatDuration, formatUploadDate } from '../utils/format';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { searchAutocomplete, searchTranscripts, getChannelAvatarUrl, getThumbnailUrl, type TranscriptHit } from '../lib/api';
 import { Snippet } from './TranscriptResults';
+import { Chip } from './ui';
 
 interface SearchResult {
   channels: Array<{ uploaderId: string; name: string; videoCount: number; thumbnailPath?: string; avatarPath?: string }>;
@@ -35,15 +36,39 @@ export function SearchInput() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult | null>(null);
   const [spoken, setSpoken] = useState<TranscriptHit[] | null>(null);
+  const [spokenTotal, setSpokenTotal] = useState(0);
   const [tab, setTab] = useState<Tab>('all');
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Results open the dropdown only after typing, not when the box is filled from the URL.
+  const typed = useRef(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const debouncedQuery = useDebounce(query, 300);
+
+  // On the results page the box shows the search, so it can be refined.
+  useEffect(() => {
+    typed.current = false;
+    setQuery(location.pathname === '/search' ? new URLSearchParams(location.search).get('q') ?? '' : '');
+    setIsOpen(false);
+  }, [location.pathname, location.search]);
+
+  // "/" jumps to search, as on YouTube.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     if (debouncedQuery.length < 2) {
@@ -59,7 +84,8 @@ export function SearchInput() {
         if (!current) return;
         setResults(found);
         setSpoken(transcripts?.items.slice(0, 6) ?? []);
-        setIsOpen(true);
+        setSpokenTotal(transcripts?.total ?? 0);
+        if (typed.current) setIsOpen(true);
         setSelectedIndex(-1);
       })
       .catch((error) => { console.error('Search failed:', error); if (current) setResults(null); })
@@ -92,7 +118,7 @@ export function SearchInput() {
         ...(results?.videos ?? []).map((v, i): Row => ({
           key: `v${v.videoId}`, to: `/watch/${v.videoId}`, heading: i === 0 && results?.channels.length ? 'Videos' : undefined,
           title: v.title, thumb: <VideoThumb videoId={v.videoId} show={!!(v.hasThumbnails || v.thumbnailPath)} />,
-          meta: [v.uploader, v.uploadDate, v.durationSeconds ? formatDuration(v.durationSeconds) : null].filter(Boolean).join(' • '),
+          meta: [v.uploader, formatUploadDate(v.uploadDate), v.durationSeconds ? formatDuration(v.durationSeconds) : null].filter(Boolean).join(' • '),
         })),
       ]
     : (spoken ?? []).map(({ video, matches }): Row => ({
@@ -100,7 +126,7 @@ export function SearchInput() {
         title: video.title, thumb: <VideoThumb videoId={video.videoId} show={!!(video.hasThumbnails || video.thumbnailPath)} />,
         meta: (
           <span className="flex gap-2">
-            <span className="flex-shrink-0 text-accent">{formatDuration(at(matches[0].startMs))}</span>
+            <span className="flex-shrink-0 text-zinc-300">{formatDuration(at(matches[0].startMs))}</span>
             <span className="truncate"><Snippet text={matches[0].snippet} /></span>
           </span>
         ),
@@ -113,7 +139,6 @@ export function SearchInput() {
   };
   const go = (to: string) => {
     navigate(to);
-    setQuery('');
     close();
   };
   const viewAll = () => {
@@ -133,7 +158,10 @@ export function SearchInput() {
       return;
     }
     if (!isOpen) return;
-    if (e.key === 'ArrowDown') {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && selectedIndex >= 0) {
+      e.preventDefault();
+      switchTab(e.key === 'ArrowLeft' ? 'all' : 'transcripts');
+    } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex((i) => Math.min(i + 1, rows.length - 1));
     } else if (e.key === 'ArrowUp') {
@@ -151,12 +179,17 @@ export function SearchInput() {
           ref={inputRef}
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { typed.current = true; setQuery(e.target.value); }}
           onKeyDown={handleKeyDown}
           onFocus={() => query.length >= 2 && results && setIsOpen(true)}
           placeholder="Search"
           className="min-w-0 flex-1 bg-transparent text-sm placeholder-zinc-500 outline-none"
           aria-label="Search videos, channels and transcripts"
+          role="combobox"
+          aria-expanded={isOpen && !!results}
+          aria-controls="search-results"
+          aria-autocomplete="list"
+          aria-activedescendant={isOpen && rows[selectedIndex] ? `search-${rows[selectedIndex].key}` : undefined}
         />
         {isLoading ? (
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-600 border-t-accent" />
@@ -169,28 +202,24 @@ export function SearchInput() {
 
       {isOpen && results && (
         <div className="absolute left-0 right-0 top-full z-50 mt-2 border border-zinc-700 bg-zinc-900 shadow-xl shadow-black/50">
-          <div className="flex gap-1 border-b border-zinc-800 p-2" role="tablist">
+          <div className="flex gap-2 border-b border-zinc-800 p-2" role="group" aria-label="Search in">
             {([['all', 'All'], ['transcripts', 'Transcripts']] as const).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => switchTab(key)}
-                className={`h-7 px-3 text-sm font-medium transition-colors ${tab === key ? 'bg-white text-black' : 'text-zinc-300 hover:bg-zinc-800'}`}
-              >
+              <Chip key={key} size="sm" active={tab === key} onMouseDown={(e) => e.preventDefault()} onClick={() => switchTab(key)}>
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
 
-          <div className="max-h-96 overflow-y-auto">
+          <div id="search-results" role="listbox" aria-label="Results" className="max-h-96 overflow-y-auto">
             {rows.map((row, i) => (
               <div key={row.key}>
                 {row.heading && <div className="px-4 pb-1 pt-3 text-xs font-medium text-zinc-500">{row.heading}</div>}
                 <button
                   type="button"
+                  id={`search-${row.key}`}
+                  role="option"
+                  aria-selected={selectedIndex === i}
+                  tabIndex={-1}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => go(row.to)}
                   onMouseEnter={() => setSelectedIndex(i)}
@@ -205,8 +234,14 @@ export function SearchInput() {
               </div>
             ))}
             {rows.length === 0 && (
-              <div className="px-4 py-6 text-center text-sm text-zinc-500">
-                {tab === 'transcripts' ? 'No transcripts mention this' : 'No results'}
+              <div className="px-4 py-6 text-center text-sm text-zinc-400">
+                {tab === 'transcripts' ? 'No transcripts mention this' : 'No titles or channels match'}
+                {tab === 'all' && spokenTotal > 0 && (
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => switchTab('transcripts')}
+                    className="mt-2 block w-full font-medium text-zinc-100 hover:underline">
+                    Said in {plural(spokenTotal, 'video')}
+                  </button>
+                )}
               </div>
             )}
           </div>
