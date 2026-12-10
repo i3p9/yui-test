@@ -170,7 +170,7 @@ export function DownloadsPage() {
           <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 border border-zinc-700 bg-zinc-950 px-3 text-zinc-500 focus-within:border-accent">
             <svg className="h-[18px] w-[18px] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
             <input aria-label="YouTube link" value={link} onChange={e => { setLink(e.target.value); setLinkError(null); }}
-              placeholder="Paste a channel, playlist or video link" className="min-w-0 flex-1 bg-transparent text-[15px] text-white placeholder-zinc-500 focus:outline-none" />
+              placeholder="Paste a YouTube link" className="min-w-0 flex-1 bg-transparent text-[15px] text-white placeholder-zinc-500 focus:outline-none" />
           </label>
           <Button type="submit" variant="primary" className="h-11 px-5" disabled={!link.trim() || !writable}>Add</Button>
         </div>
