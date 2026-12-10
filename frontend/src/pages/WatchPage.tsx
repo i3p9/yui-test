@@ -69,10 +69,10 @@ function Description({ text, onSeek }: { text: string; onSeek: (seconds: number)
 			{text.split(/(https?:\/\/[^\s]+|\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g).map((part, i) => {
 				if (i % 2 === 0) return part;
 				if (part.startsWith("http")) {
-					return <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{part}</a>;
+					return <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="font-medium text-white underline decoration-zinc-500 underline-offset-2 hover:decoration-white">{part}</a>;
 				}
 				const seconds = part.split(":").reduce((total, n) => total * 60 + Number(n), 0);
-				return <button key={i} type="button" onClick={() => onSeek(seconds)} className="text-accent hover:underline">{part}</button>;
+				return <button key={i} type="button" onClick={() => onSeek(seconds)} className="font-medium text-white underline decoration-zinc-500 underline-offset-2 hover:decoration-white">{part}</button>;
 			})}
 		</>
 	);
@@ -288,7 +288,7 @@ export function WatchPage() {
 					<div className='px-4 md:px-0 pt-3 pb-8'>
 						{video ? (
 							<>
-								<h1 className='text-lg md:text-xl font-semibold leading-snug line-clamp-2'>{video.title}</h1>
+								<h1 className='text-xl font-semibold leading-snug line-clamp-2'>{video.title}</h1>
 								<div className='mt-3 flex items-center gap-2'>
 									{video.uploader && (
 										<Link

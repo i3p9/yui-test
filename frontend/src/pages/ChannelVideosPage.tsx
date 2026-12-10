@@ -91,9 +91,10 @@ export function ChannelVideosPage() {
         ))}
       </ChipRow>
 
+      <h2 className="sr-only">Videos</h2>
       <VideoGrid videos={videos} loading={loading} hideChannel />
       <div ref={sentinelRef} />
-      <FeedFooter loading={loading} hasMore={hasMore} count={videos.length} />
+      <FeedFooter loading={loading} count={videos.length} />
     </Page>
   )
 }

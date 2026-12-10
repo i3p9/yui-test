@@ -194,7 +194,7 @@ export function SearchInput() {
         {isLoading ? (
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-600 border-t-accent" />
         ) : (
-          <svg className="h-5 w-5 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="h-5 w-5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="square" strokeLinejoin="miter" strokeWidth={3} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         )}

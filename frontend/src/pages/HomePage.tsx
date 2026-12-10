@@ -94,6 +94,7 @@ export function HomePage() {
 
   return (
     <Page>
+      <h1 className="sr-only">Home</h1>
       {channels.length > 1 && (
         <ChipRow label="Filter by channel" className="mb-5">
           <Chip active={!channelId} onClick={() => selectChannel(null)}>All</Chip>
@@ -136,7 +137,7 @@ export function HomePage() {
           <VideoGrid videos={videos} loading={loading} hideChannel={!!channelId} />
         )}
         <div ref={sentinelRef} />
-        <FeedFooter loading={loading} hasMore={hasMore} count={videos.length} />
+        <FeedFooter loading={loading} count={videos.length} />
       </section>
     </Page>
   )

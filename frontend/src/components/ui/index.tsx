@@ -127,7 +127,7 @@ export function IconButton({ className, ...props }: ButtonHTMLAttributes<HTMLBut
     className)} />
 }
 
-const control = 'w-full min-w-0 border border-zinc-700 bg-black px-2.5 text-sm text-white placeholder-zinc-600 transition-colors hover:border-zinc-600 focus:border-accent focus:outline-none disabled:opacity-50'
+const control = 'w-full min-w-0 border border-zinc-700 bg-black px-2.5 text-sm text-white placeholder-zinc-500 transition-colors hover:border-zinc-600 focus:border-accent focus:outline-none disabled:opacity-50'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
