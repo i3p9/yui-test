@@ -13,7 +13,7 @@ import {
 	getWatchProgress,
 	getThumbnailUrl,
 } from "../lib/api";
-import { ErrorBanner } from "../components/ui";
+import { EmptyState, Button, buttonClass } from "../components/ui";
 import type { VideoDetails } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { ChannelAvatar } from "../components/ChannelCard";
@@ -61,6 +61,22 @@ const PLYR_OPTIONS = {
 };
 
 const pulse = "bg-zinc-800 animate-pulse";
+
+/** Links in a description: web addresses open in a new tab, times like 3:22 seek the player. */
+function Description({ text, onSeek }: { text: string; onSeek: (seconds: number) => void }) {
+	return (
+		<>
+			{text.split(/(https?:\/\/[^\s]+|\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g).map((part, i) => {
+				if (i % 2 === 0) return part;
+				if (part.startsWith("http")) {
+					return <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{part}</a>;
+				}
+				const seconds = part.split(":").reduce((total, n) => total * 60 + Number(n), 0);
+				return <button key={i} type="button" onClick={() => onSeek(seconds)} className="text-accent hover:underline">{part}</button>;
+			})}
+		</>
+	);
+}
 
 /** "en" → "English"; anything unrecognised stays as it is. */
 function languageName(code: string | null): string {
@@ -218,6 +234,9 @@ export function WatchPage() {
 			["timeupdate", () => handlers.current.handleTimeUpdate()],
 			...(["loadedmetadata", "canplay", "playing"] as const).map((type): [string, () => void] => [type, () => handlers.current.applyStart()]),
 			["pause", () => handlers.current.saveProgress()],
+			// Remember mute between videos, so a muted viewer isn't surprised by sound.
+			["volumechange", () => { const p = playerRef.current?.plyr; if (p) localStorage.setItem("yui_muted", p.muted ? "1" : "0"); }],
+			["loadedmetadata", () => { const p = playerRef.current?.plyr; if (p && localStorage.getItem("yui_muted") === "1") p.muted = true; }],
 		];
 		listeners.forEach(([type, fn]) => box.addEventListener(type, fn, true));
 		return () => listeners.forEach(([type, fn]) => box.removeEventListener(type, fn, true));
@@ -226,17 +245,30 @@ export function WatchPage() {
 	useDocumentTitle(video?.title);
 
 	if (!loading && (error || !video || !videoId)) {
+		const notFound = !error || /not found|404/i.test(error);
 		return (
-			<div className='p-4 md:p-6'>
-				<ErrorBanner>{error || "Video not found"}</ErrorBanner>
-			</div>
+			<EmptyState title={notFound ? "Video not found" : "Couldn't load this video"}>
+				{notFound ? "It may have been moved or deleted." : null}
+				<div className='mt-4 flex justify-center gap-2'>
+					{!notFound && <Button onClick={loadVideo}>Try again</Button>}
+					<Link to='/' className={buttonClass()}>Go home</Link>
+				</div>
+			</EmptyState>
 		);
 	}
 
+	const seek = (seconds: number) => {
+		const player = playerRef.current?.plyr;
+		if (!player) return;
+		player.currentTime = seconds;
+		void Promise.resolve(player.play?.()).catch(() => {});
+		window.scrollTo({ top: 0, behavior: "smooth" });
+	};
+
 	const sameChannel = !!video?.uploader && relatedVideos[0]?.uploader === video.uploader;
 	const navLinks = [
-		{ v: prevVideo, label: "Older video", d: "M15 6l-6 6 6 6" },
-		{ v: nextVideo, label: "Newer video", d: "M9 6l6 6-6 6" },
+		{ v: prevVideo, label: "Older", d: "M15 6l-6 6 6 6" },
+		{ v: nextVideo, label: "Newer", d: "M9 6l6 6-6 6" },
 	];
 
 	return (
@@ -267,10 +299,11 @@ export function WatchPage() {
 											<span className='truncate'>{video.uploader}</span>
 										</Link>
 									)}
-									{navLinks.map(({ v, label, d }) => v && (
-										<Link key={label} to={`/watch/${v.videoId}`} aria-label={`${label}: ${v.title}`} title={v.title}
-											className='flex h-9 w-9 flex-shrink-0 items-center justify-center border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500 hover:text-white'>
+									{navLinks.map(({ v, label, d }, i) => v && (
+										<Link key={label} to={`/watch/${v.videoId}`} aria-label={`${label} video: ${v.title}`} title={v.title}
+											className={`flex h-9 flex-shrink-0 items-center gap-1 border border-zinc-700 bg-zinc-900 text-sm font-medium text-zinc-300 hover:border-zinc-500 hover:text-white ${i === 0 ? "pl-2 pr-3" : "flex-row-reverse pl-3 pr-2"}`}>
 											<svg className='h-[18px] w-[18px]' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden='true'><path d={d} /></svg>
+											{label}
 										</Link>
 									))}
 								</div>
@@ -281,7 +314,7 @@ export function WatchPage() {
 										{video.description && (
 											<>
 												<div className={`mt-1 whitespace-pre-wrap break-words text-zinc-300 ${showFullDescription ? "" : "line-clamp-3"}`}>
-													{video.description}
+													<Description text={video.description} onSeek={seek} />
 												</div>
 												{(video.description.length > 200 || video.description.split("\n").length > 3) && (
 													<button onClick={() => setShowFullDescription(!showFullDescription)} className='mt-1 font-semibold hover:text-zinc-300'>

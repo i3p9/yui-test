@@ -33,6 +33,19 @@ const progressRoutes: FastifyPluginAsync = async (fastify) => {
     };
   });
 
+  // GET /api/progress/batch?ids=a,b,c - Percent watched for each listed video that has progress
+  fastify.get('/batch', async (request) => {
+    const ids = String((request.query as any).ids ?? '').split(',').filter(Boolean).slice(0, 200);
+    const rows = ids.length ? await prisma.watchProgress.findMany({
+      where: { videoId: { in: ids } },
+      select: { videoId: true, positionSeconds: true, durationSeconds: true, completed: true, video: { select: { durationSeconds: true } } },
+    }) : [];
+    return {
+      progress: Object.fromEntries(rows.map((r) => [r.videoId, r.completed ? 100
+        : Math.min(100, Math.round((r.positionSeconds / (r.durationSeconds || r.video.durationSeconds || 1)) * 100))])),
+    };
+  });
+
   // POST /api/progress/:videoId - Update watch progress
   fastify.post('/:videoId', async (request, reply) => {
     const { videoId } = request.params as { videoId: string };

@@ -53,6 +53,16 @@ export function ChipRow({ label: text, children, className }: { label: string; c
   )
 }
 
+/** A short message at the bottom of the screen, above the phone tab bar, with one action. */
+export function Toast({ children, action }: { children: ReactNode; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div role="status" className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-sm items-center justify-between gap-4 bg-zinc-100 px-4 py-3 text-sm text-black shadow-lg shadow-black/40 md:bottom-6">
+      <span>{children}</span>
+      {action && <button type="button" onClick={action.onClick} className="font-semibold text-accent hover:underline">{action.label}</button>}
+    </div>
+  )
+}
+
 /** A titled group of rows. The title sits above a single hairline panel. */
 export function Section({ title, actions, children, className, id }: {
   title?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string; id?: string
@@ -99,13 +109,16 @@ const buttonVariants = {
 export function Button({ variant = 'secondary', size = 'md', className, type = 'button', ...props }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof buttonVariants; size?: 'md' | 'sm' }) {
   return (
-    <button type={type} {...props} className={cx(
-      'inline-flex items-center justify-center gap-1.5 whitespace-nowrap border text-[13px] font-medium transition',
-      'disabled:pointer-events-none disabled:opacity-50',
-      size === 'sm' ? 'h-7 px-2' : 'h-8 px-3',
-      buttonVariants[variant], className)} />
+    <button type={type} {...props} className={cx(buttonClass(variant, size), className)} />
   )
 }
+
+/** Button looks, for a link that acts like one. */
+export const buttonClass = (variant: keyof typeof buttonVariants = 'secondary', size: 'md' | 'sm' = 'md') => cx(
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap border text-[13px] font-medium transition',
+  'disabled:pointer-events-none disabled:opacity-50',
+  size === 'sm' ? 'h-7 px-2' : 'h-8 px-3',
+  buttonVariants[variant])
 
 /** Square icon-only button. Always pass aria-label. */
 export function IconButton({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {

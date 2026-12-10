@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
@@ -10,6 +10,7 @@ import { DownloadsPage } from './pages/DownloadsPage'
 import { ManagePage } from './pages/ManagePage'
 import { SearchPage } from './pages/SearchPage'
 import { LoginPage } from './pages/LoginPage'
+import { Page, EmptyState, buttonClass } from './components/ui'
 import { getAuthStatus, login as apiLogin } from './lib/api'
 import { getToken, setToken } from './lib/auth'
 import { AUTH_EXPIRED_EVENT } from './lib/api'
@@ -93,6 +94,16 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 
+function NotFound() {
+  return (
+    <Page>
+      <EmptyState title="Page not found">
+        <Link to="/" className={buttonClass()}>Go home</Link>
+      </EmptyState>
+    </Page>
+  )
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -112,6 +123,7 @@ function App() {
                   <Route path="/downloads" element={<DownloadsPage />} />
                   <Route path="/manage" element={<ManagePage />} />
                   <Route path="/configure" element={<Navigate to="/manage" replace />} />
+                  <Route path="*" element={<NotFound />} />
                 </Routes>
               </Layout>
             }
