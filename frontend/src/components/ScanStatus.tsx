@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getScanStatus, startScan } from '../lib/api'
 import type { ScanProgress } from '../types'
 import { formatElapsed } from '../utils/format'
-import { Button, ErrorBanner, Menu, ProgressBar } from './ui'
+import { Button, ErrorBanner, ProgressBar } from './ui'
 
 /** Polls the scan status (fast while running) and calls onFinished when a scan ends. */
 export function useScanStatus(onFinished: () => void) {
@@ -49,9 +49,7 @@ export function ScanButton({ scan, onStarted }: { scan: ReturnType<typeof useSca
 
   return (
     <>
-      <Menu label="More scan options" items={[
-        { label: 'Full rescan', onSelect: () => start('full'), disabled: running || starting },
-      ]} />
+      <Button onClick={() => start('full')} disabled={running || starting} title="Read every file again, not just new and changed ones">Full rescan</Button>
       <Button variant="primary" onClick={() => start('incremental')} disabled={running || starting}>
         {running ? 'Scanning…' : 'Scan now'}
       </Button>

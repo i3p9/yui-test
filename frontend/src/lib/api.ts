@@ -44,6 +44,8 @@ export async function fetchAPI<T>(
 	const response = await fetch(`${API_BASE}${endpoint}`, {
 		headers,
 		...options,
+	}).catch(() => {
+		throw new Error("Can't reach the yui server. Check that it's running.");
 	});
 
 	if (response.status === 401) {
@@ -56,7 +58,9 @@ export async function fetchAPI<T>(
 	if (!response.ok) {
 		const error = await response
 			.json()
-			.catch(() => ({ error: "Unknown error" }));
+			.catch(() => ({ error: response.status >= 500
+				? "The server ran into a problem. Try again, or check its logs."
+				: `Request failed (${response.status})` }));
 		const labels: Record<string, string> = { libraryPath: 'Destination library', uploadedAfter: 'Upload date',
 			intervalHours: 'Interval', useCookies: 'Account cookies', scheduleEnabled: 'Schedule' };
 		const fields = Object.entries(error.fields?.fieldErrors ?? {}).flatMap(([field, messages]) =>

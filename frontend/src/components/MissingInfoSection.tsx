@@ -8,8 +8,8 @@ import { Button, Checkbox, Row, Section } from './ui'
 import { saveText } from '../lib/save-text'
 
 const err = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
-const Missing = ({ n }: { n: number }) =>
-  n ? <span className="text-sm text-amber-400 tabular-nums">{n.toLocaleString()} missing</span> : <span className="text-sm text-zinc-500">Complete</span>
+// Nothing left to do: say so instead of showing a button that can't be pressed.
+const Complete = () => <span className="text-sm text-zinc-400">Complete</span>
 
 export function MissingInfoSection() {
   return (
@@ -37,7 +37,7 @@ function VideoDetailsRow() {
     return () => clearInterval(timer)
   }, [running])
 
-  const missing = stats ? stats.incompleteWithVideoId + stats.generatedThumbnailsCount : 0
+  const missing = stats?.toFetch ?? 0
   const start = async () => {
     setError(null)
     try {
@@ -50,8 +50,8 @@ function VideoDetailsRow() {
   return (
     <Row label="Video details" detail={error ? <span className="text-red-400">{error}</span>
       : running ? `${run.metadataFetched ?? 0} of ${run.metadataTotal ?? 0} fetched${run.metadataFailed ? ` · ${run.metadataFailed} failed` : ''}` : undefined}>
-      {stats && !running && <Missing n={missing} />}
-      <Button onClick={start} disabled={!stats || running || !missing}>{running ? 'Fetching…' : 'Fetch'}</Button>
+      {stats && !running && !missing ? <Complete />
+        : <Button onClick={start} disabled={!stats || running}>{running ? 'Fetching…' : `Fetch ${missing.toLocaleString()}`}</Button>}
     </Row>
   )
 }
@@ -81,13 +81,14 @@ function TranscriptsRow() {
 
   return (
     <Row label="Transcripts" detail={detail}>
-      {status && !running && <Missing n={status.untried} />}
       {running
         ? <Button onClick={() => act(stopCaptionFetch)}>Stop</Button>
+        : status && !status.untried ? <Complete />
         : <>
-            <Button title="Videos still without captions, as a list for yt-dlp -a" disabled={!status?.untried}
-              onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))}>List</Button>
-            <Button title="Download YouTube's captions" onClick={() => act(startCaptionFetch)} disabled={!status?.untried}>Fetch</Button>
+            <Button disabled={!status} onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))}>
+              Save list for yt-dlp
+            </Button>
+            <Button onClick={() => act(startCaptionFetch)} disabled={!status}>Fetch {status?.untried.toLocaleString()}</Button>
           </>}
     </Row>
   )
@@ -117,8 +118,8 @@ function ChannelArtRow() {
     <Row label="Channel avatars and banners" detail={error ? <span className="text-red-400">{error}</span>
       : running ? `${status.processed} of ${status.totalEligible}${status.currentChannel ? ` · ${status.currentChannel}` : ''}`
       : <Checkbox className="mt-1.5 text-xs! text-zinc-400!" label="Include channels with under 5 videos" checked={all} onChange={(e) => setAll(e.target.checked)} />}>
-      {status && !running && <Missing n={status.missingEither} />}
-      <Button onClick={start} disabled={!status || running || !status.missingEither}>{running ? 'Downloading…' : 'Download'}</Button>
+      {status && !running && !status.missingEither ? <Complete />
+        : <Button onClick={start} disabled={!status || running}>{running ? 'Downloading…' : `Download ${status?.missingEither.toLocaleString() ?? ''}`}</Button>}
     </Row>
   )
 }
@@ -145,13 +146,14 @@ function LikedOrderRow() {
 
   const summary = !status ? null : status.isImported
     ? <span className="text-sm text-zinc-400 tabular-nums">{status.withOrder.toLocaleString()} of {status.totalLiked.toLocaleString()} sorted</span>
-    : <span className="text-sm text-zinc-500">Not imported</span>
+    : null
 
   return (
-    <Row label="Liked order" detail={message && <span className={message.bad ? 'text-red-400' : 'text-emerald-400'}>{message.text}</span>}>
+    <Row label="Liked videos order" detail={message ? <span className={message.bad ? 'text-red-400' : 'text-emerald-400'}>{message.text}</span>
+      : 'A .txt file with “number video_id” on each line, 1 for your oldest like'}>
       {summary}
       <input ref={file} type="file" accept=".txt,text/plain" className="hidden" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = '' }} />
-      <Button onClick={() => file.current?.click()} disabled={busy} title="A .txt file with one “serial video_id” per line, 1 = oldest like">
+      <Button onClick={() => file.current?.click()} disabled={busy}>
         {busy ? 'Importing…' : status?.isImported ? 'Replace file' : 'Import file'}
       </Button>
     </Row>

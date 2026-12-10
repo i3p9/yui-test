@@ -9,7 +9,7 @@ import { ScanButton, ScanProgressPanel, useScanStatus } from '../components/Scan
 import { ScanSection } from '../components/ScanSection'
 import { MissingInfoSection } from '../components/MissingInfoSection'
 import { ResetRow } from '../components/ResetRow'
-import { cx, Page, PageHeader, Row, Section, Select } from '../components/ui'
+import { buttonClass, cx, Page, PageHeader, Row, Section, Select } from '../components/ui'
 import { formatBytes, plural, timeAgo } from '../utils/format'
 
 export function ManagePage() {
@@ -35,7 +35,10 @@ export function ManagePage() {
 
   return (
     <Page className="mx-auto max-w-3xl">
-      <PageHeader title="Manage" meta={meta} actions={<ScanButton scan={scan} onStarted={refresh} />} />
+      <PageHeader title="Manage" meta={meta} actions={<>
+        <a href="https://github.com/i3p9/yui-test/tree/main/docs" target="_blank" rel="noopener noreferrer" className={buttonClass('ghost')}>Help</a>
+        <ScanButton scan={scan} onStarted={refresh} />
+      </>} />
 
       <div className="space-y-7">
         {scan.status?.isRunning && <ScanProgressPanel status={scan.status} />}

@@ -100,7 +100,7 @@ export function Row({ label: text, detail, icon, children, className }: {
 // ─── Controls ────────────────────────────────────────────────────────────────
 
 const buttonVariants = {
-  primary: 'border-accent bg-accent text-on-accent hover:brightness-110',
+  primary: 'border-accent bg-accent text-on-accent hover:brightness-110 disabled:border-zinc-800 disabled:bg-zinc-800 disabled:text-zinc-400 disabled:opacity-100',
   secondary: 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-500 hover:text-white',
   danger: 'border-zinc-700 bg-zinc-900 text-red-400 hover:border-red-700 hover:text-red-300',
   ghost: 'border-transparent text-zinc-300 hover:bg-zinc-900 hover:text-white',
@@ -160,8 +160,8 @@ export function Field({ label: text, hint, children, className }: { label: React
 }
 
 /** "⋯" button with a small popup list. Items run their action and close the menu. */
-export function Menu({ label: text, items, className }: {
-  label: string; className?: string
+export function Menu({ label: text, items, className, icon, active, buttonClassName }: {
+  label: string; className?: string; icon?: ReactNode; active?: boolean; buttonClassName?: string
   items: ({ label: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean } | false | null | undefined)[]
 }) {
   const [open, setOpen] = useState(false)
@@ -176,8 +176,9 @@ export function Menu({ label: text, items, className }: {
   }, [open])
   return (
     <div ref={box} className={cx('relative', className)}>
-      <IconButton aria-label={text} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+      <IconButton aria-label={text} title={text} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className={cx(active && 'bg-zinc-900 text-white', buttonClassName)}>
+        {icon ?? <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>}
       </IconButton>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-40 mt-1 min-w-44 border border-zinc-700 bg-zinc-900 py-1 shadow-xl shadow-black/50">

@@ -157,9 +157,7 @@ export function DownloadsPage() {
   return <Page className="mx-auto max-w-3xl">
     <PageHeader title="Downloads" meta={meta} actions={<>
       <Button disabled={busy || !sources.some(s => s.enabled)} onClick={() => act(downloads.runAll, 'Queued')}>Run all</Button>
-      <IconButton aria-label="Download settings" title="Download settings" onClick={() => setPanel({ type: 'settings' })}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
-      </IconButton>
+      <Button onClick={() => setPanel({ type: 'settings' })}>Settings</Button>
     </>} />
 
     <div className="space-y-6">
@@ -320,8 +318,8 @@ function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSet
         {tools && <StatusBadge tone={tools.ready ? 'success' : 'error'}>{tools.ytDlp ?? 'Missing'}</StatusBadge>}
         <Button variant="ghost" disabled={busy} onClick={() => run(async () => setTools(await downloads.tools()))}>Check</Button>
       </Row>
-      <Row label="archive.txt" detail={archive && plural(archive.count, 'video')}>
-        <Button disabled={!archive?.count} onClick={() => archive && saveText('archive.txt', archive.content)}>Download</Button>
+      <Row label="Download archive" detail={archive && `archive.txt · ${plural(archive.count, 'video')} already downloaded`}>
+        <Button disabled={!archive?.count} onClick={() => archive && saveText('archive.txt', archive.content)}>Save file</Button>
       </Row>
     </Section>
     {showImport ? <ImportForm libraries={libraries} onDone={onSaved} />

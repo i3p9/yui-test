@@ -1,8 +1,8 @@
-import { Link, useLocation, useNavigationType } from "react-router-dom";
+import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { SearchInput } from "./SearchInput";
 import { getHealth } from "../lib/api";
-import { Logo } from "./ui";
+import { Logo, Menu } from "./ui";
 
 interface LayoutProps {
 	children: React.ReactNode;
@@ -22,17 +22,12 @@ function HomeIcon({ className, filled }: IconProps) {
 function ChannelsIcon({ className, filled }: IconProps) {
 	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
 		<rect x="3" y="6" width="18" height="14" fill={filled ? 'currentColor' : 'none'} /><path d="M7 3h10" />
-		<path d="m10 10 5 3-5 3z" fill={filled ? 'black' : 'currentColor'} stroke={filled ? 'black' : 'currentColor'} />
+		<path d="m10 10 5 3-5 3z" fill={filled ? 'var(--color-black)' : 'currentColor'} stroke={filled ? 'var(--color-black)' : 'currentColor'} />
 	</svg>;
 }
 function LikedIcon({ className, filled }: IconProps) {
 	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke} fill={filled ? 'currentColor' : 'none'}>
 		<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />
-	</svg>;
-}
-function DownloadsIcon({ className, filled }: IconProps) {
-	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={filled ? 2.6 : 1.8}>
-		<path d="M12 4v11m-5-5 5 5 5-5M5 20h14" />
 	</svg>;
 }
 function ManageIcon({ className, filled }: IconProps) {
@@ -50,8 +45,6 @@ const NAV_ITEMS = [
 	{ to: "/",          label: "Home",      Icon: HomeIcon,      exact: true  },
 	{ to: "/channels",  label: "Channels",  Icon: ChannelsIcon,  exact: false },
 	{ to: "/liked",     label: "Liked",     Icon: LikedIcon,     exact: false },
-	{ to: "/downloads", label: "Downloads", Icon: DownloadsIcon, exact: false },
-	{ to: "/manage",    label: "Manage",    Icon: ManageIcon,    exact: false },
 ] as const;
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
@@ -68,7 +61,16 @@ export function Layout({ children }: LayoutProps) {
 	useEffect(() => {
 		getHealth().then((h) => setDownloadsEnabled(h.downloadsEnabled !== false)).catch(() => {});
 	}, []);
-	const navItems = NAV_ITEMS.filter((item) => item.to !== "/downloads" || downloadsEnabled);
+	const navigate = useNavigate();
+	// Setting up the library is for whoever runs yui, so it sits in a menu, not the main nav.
+	const adminActive = /^\/(manage|downloads)/.test(location.pathname);
+	const adminMenu = (
+		<Menu label="Library settings" active={adminActive} buttonClassName="h-10! w-10! text-zinc-300 [&>svg]:h-6! [&>svg]:w-6!" icon={<ManageIcon className="h-6 w-6" filled={adminActive} />}
+			items={[
+				downloadsEnabled && { label: "Downloads", onSelect: () => navigate("/downloads") },
+				{ label: "Manage library", onSelect: () => navigate("/manage") },
+			]} />
+	);
 
 	useEffect(() => {
 		setIsSidebarCollapsed(isWatchPage);
@@ -98,7 +100,7 @@ export function Layout({ children }: LayoutProps) {
 						<HamburgerIcon className="h-6 w-6" />
 					</button>
 
-					<Link to="/" className="flex flex-shrink-0 items-center gap-2 px-1" aria-label="YUI home">
+					<Link to="/" className="flex flex-shrink-0 items-center gap-2 px-1" aria-label="yui home">
 						<Logo className="h-[22px] w-[22px] text-zinc-200" />
 						<span className="hidden text-lg font-bold tracking-tight sm:inline">yui</span>
 					</Link>
@@ -106,8 +108,8 @@ export function Layout({ children }: LayoutProps) {
 					<div className="flex min-w-0 flex-1 justify-center">
 						<SearchInput />
 					</div>
-					{/* Balances the hamburger + logo so the search box stays centred */}
-					<div className="hidden w-[5.5rem] flex-shrink-0 lg:block" />
+					{/* Same width as the hamburger + logo, so the search box stays centred */}
+					<div className="flex flex-shrink-0 justify-end lg:w-[5.5rem]">{adminMenu}</div>
 				</div>
 			</header>
 
@@ -117,16 +119,14 @@ export function Layout({ children }: LayoutProps) {
 				{/* Rail — desktop only, YouTube-style icon over label */}
 				{!isSidebarCollapsed && (
 					<nav aria-label="Main" className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-[4.5rem] flex-shrink-0 flex-col gap-1 bg-black px-1 py-2 md:flex">
-						{navItems.map(({ to, label, Icon, exact }) => {
+						{NAV_ITEMS.map(({ to, label, Icon, exact }) => {
 							const active = isActive(to, exact);
 							return (
 								<Link
 									key={to}
 									to={to}
 									aria-current={active ? "page" : undefined}
-									className={`flex flex-col items-center gap-1 py-3.5 text-[10px] font-medium transition-colors ${
-										to === "/manage" ? "mt-auto" : ""
-									} ${active ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-white"}`}
+									className={`flex flex-col items-center gap-1 py-3.5 text-[11px] font-medium transition-colors ${active ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-white"}`}
 								>
 									<Icon className="h-6 w-6" filled={active} />
 									<span>{label}</span>
@@ -150,14 +150,14 @@ export function Layout({ children }: LayoutProps) {
 					style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
 				>
 					<div className="flex">
-						{navItems.map(({ to, label, Icon, exact }) => {
+						{NAV_ITEMS.map(({ to, label, Icon, exact }) => {
 							const active = isActive(to, exact);
 							return (
 								<Link
 									key={to}
 									to={to}
 									aria-current={active ? "page" : undefined}
-									className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors ${
+									className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors ${
 										active ? "text-white" : "text-zinc-500 hover:text-zinc-300"
 									}`}
 								>

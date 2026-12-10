@@ -194,6 +194,8 @@ export interface MetadataStats {
 	incompleteTotal: number;
 	fromFilename: number;
 	generatedThumbnailsCount: number;
+	/** Videos the details fetch would work on, each counted once. */
+	toFetch: number;
 	libraryPermissions: Array<{
 		path: string;
 		name: string;
