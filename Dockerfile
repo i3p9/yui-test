@@ -43,6 +43,19 @@ COPY backend/ ./
 RUN pnpm build
 
 # ============================================
+# Build Stage 3: whisper.cpp
+# ============================================
+# Speech to text for videos without captions. Only the program is built in; the model
+# is downloaded into the data folder the first time someone turns transcription on.
+# Compiled for the CPU of the machine building the image, which is where it runs.
+FROM node:24-alpine AS whisper-builder
+RUN apk add --no-cache build-base cmake git
+RUN git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp /src \
+    && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF \
+       -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF \
+    && cmake --build /build --target whisper-cli -j
+
+# ============================================
 # Production Stage
 # ============================================
 FROM node:24-alpine
@@ -60,6 +73,7 @@ RUN apk add --no-cache ffmpeg python3 py3-pip \
     && python3 -m venv /opt/yt-dlp \
     && /opt/yt-dlp/bin/pip install --no-cache-dir --upgrade 'yt-dlp[default,curl-cffi]'
 ENV PATH="/opt/yt-dlp/bin:${PATH}"
+COPY --from=whisper-builder /build/bin/whisper-cli /usr/local/bin/whisper-cli
 
 # Install pnpm
 RUN corepack enable && corepack prepare pnpm@10.15.1 --activate
