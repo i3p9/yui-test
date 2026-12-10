@@ -64,7 +64,7 @@ export function LibraryManager({ onChange }: { onChange?: () => void }) {
         <Row key={`${lib.path}-${index}`} icon={lib.mediaType === 'liked_videos' ? <HeartIcon /> : <FolderIcon />}
           label={<span className={lib.skip ? 'text-zinc-500' : 'font-medium'}>{lib.name}</span>}
           detail={<span title={lib.path}>{lib.path}</span>}>
-          <Checkbox label="Include" checked={!lib.skip} disabled={saving} onChange={(e) => setIncluded(index, e.target.checked)} />
+          <Checkbox label="Show in library" checked={!lib.skip} disabled={saving} onChange={(e) => setIncluded(index, e.target.checked)} />
           <Menu label={`${lib.name} options`} items={[
             { label: 'Edit', onSelect: () => open(index) },
             { label: 'Remove', onSelect: () => remove(index), danger: true },

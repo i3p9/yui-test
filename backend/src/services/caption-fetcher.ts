@@ -72,7 +72,7 @@ class CaptionFetcher {
 		const lines = chunkLines(
 			parseSubtitles(await readFile(path, "utf-8")),
 		);
-		await save(
+		await saveTranscript(
 			videoId,
 			{
 				source: "youtube",
@@ -199,7 +199,7 @@ class CaptionFetcher {
 					`Captions for ${videoId}: found (${best.slice(videoId.length + 1, -4)})`,
 				);
 			} else if (!result!.error || GONE.test(result!.error)) {
-				await save(
+				await saveTranscript(
 					videoId,
 					{
 						source: "none",
@@ -235,7 +235,7 @@ class CaptionFetcher {
 }
 
 /** Replace a video's transcript; the video may have been removed meanwhile, which is fine. */
-async function save(
+export async function saveTranscript(
 	videoId: string,
 	transcript: {
 		source: string;
@@ -293,7 +293,7 @@ export async function transcriptStatus() {
 		prisma.video.count({ where: { missingOnDisk: false } }),
 		prisma.transcript.count({
 			where: {
-				source: { not: "none" },
+				lines: { some: {} },
 				video: { missingOnDisk: false },
 			},
 		}),

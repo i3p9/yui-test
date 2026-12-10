@@ -1,10 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import { captionFetcher, missingVideos, transcriptStatus } from "../services/caption-fetcher.js";
+import { transcriber, whisperStatus } from "../services/transcriber.js";
+
+const busy = () => captionFetcher.state.running || transcriber.state.running;
 
 const transcriptRoutes: FastifyPluginAsync = async (app) => {
-	app.get("/status", () => transcriptStatus());
+	app.get("/status", async () => ({ ...(await transcriptStatus()), whisper: await whisperStatus() }));
 	app.post("/fetch", async (_request, reply) => {
-		if (!captionFetcher.start()) return reply.code(409).send({ error: "Already fetching captions" });
+		if (busy() || !captionFetcher.start()) return reply.code(409).send({ error: "Already working on transcripts" });
 		return { started: true };
 	});
 	// For fetching captions elsewhere: yt-dlp -a <this file>
@@ -12,7 +15,12 @@ const transcriptRoutes: FastifyPluginAsync = async (app) => {
 		const videos = await missingVideos();
 		return { count: videos.length, content: videos.map((v) => `https://www.youtube.com/watch?v=${v.videoId}\n`).join("") };
 	});
-	app.post("/stop", async () => { captionFetcher.stop(); return { stopping: true }; });
+	app.post("/stop", async () => { captionFetcher.stop(); transcriber.stop(); return { stopping: true }; });
+	app.post("/transcribe", async (_request, reply) => {
+		if (!(await whisperStatus()).available) return reply.code(503).send({ error: "whisper.cpp is not installed" });
+		if (busy() || !transcriber.start()) return reply.code(409).send({ error: "Already working on transcripts" });
+		return { started: true };
+	});
 };
 
 export default transcriptRoutes;

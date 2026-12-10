@@ -44,6 +44,8 @@ export async function fetchAPI<T>(
 	const response = await fetch(`${API_BASE}${endpoint}`, {
 		headers,
 		...options,
+	}).catch(() => {
+		throw new Error("Can't reach the yui server. Check that it's running.");
 	});
 
 	if (response.status === 401) {
@@ -56,7 +58,9 @@ export async function fetchAPI<T>(
 	if (!response.ok) {
 		const error = await response
 			.json()
-			.catch(() => ({ error: "Unknown error" }));
+			.catch(() => ({ error: response.status >= 500
+				? "The server ran into a problem. Try again, or check its logs."
+				: `Request failed (${response.status})` }));
 		const labels: Record<string, string> = { libraryPath: 'Destination library', uploadedAfter: 'Upload date',
 			intervalHours: 'Interval', useCookies: 'Account cookies', scheduleEnabled: 'Schedule' };
 		const fields = Object.entries(error.fields?.fieldErrors ?? {}).flatMap(([field, messages]) =>
@@ -276,6 +280,10 @@ export const getWatchProgress = (videoId: string) =>
 export const clearWatchProgress = (videoId: string) =>
 	fetchAPI<{ success: boolean }>(`/progress/${videoId}`, { method: "DELETE" });
 
+/** Percent watched, for those of the given videos that have been started. */
+export const getProgressFor = (videoIds: string[]) =>
+	fetchAPI<{ progress: Record<string, number> }>(`/progress/batch?ids=${videoIds.join(",")}`);
+
 /** Recently watched, unfinished videos with percent watched. */
 export const getContinueWatching = (limit = 12) =>
 	fetchAPI<{ items: { video: any; percent: number }[] }>(`/progress?limit=${limit}`);
@@ -384,11 +392,21 @@ export interface TranscriptStatus {
 	none: number;
 	untried: number;
 	fetch: { running: boolean; total: number; done: number; found: number; current?: string; note?: string; error?: string };
+	whisper: {
+		available: boolean;
+		modelReady: boolean;
+		modelMB: number;
+		/** videos with no text at all */
+		waiting: number;
+		state: { running: boolean; phase?: "model" | "transcribing"; modelPercent?: number; total: number; done: number; current?: string; secondsLeft?: number; error?: string };
+	};
 }
 export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
 export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
-export const stopCaptionFetch = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
+export const startTranscribing = () => fetchAPI<{ started: boolean }>("/transcripts/transcribe", { method: "POST" });
+/** Stops the caption fetch or Whisper, whichever is running. */
+export const stopTranscriptWork = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
 
 export const searchFull = (
 	query: string,

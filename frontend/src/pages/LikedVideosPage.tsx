@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getLikedVideos } from '../lib/api'
 import { VideoGrid, FeedFooter } from '../components/VideoGrid'
-import { Page, PageHeader, ErrorBanner, Select } from '../components/ui'
+import { Link } from 'react-router-dom'
+import { Page, PageHeader, ErrorBanner, Select, EmptyState, buttonClass } from '../components/ui'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -58,7 +59,7 @@ export function LikedVideosPage() {
     <Page>
       <PageHeader
         title="Liked"
-        actions={
+        actions={videos.length > 0 && (
           <Select
             aria-label="Sort order"
             className="w-auto"
@@ -68,15 +69,20 @@ export function LikedVideosPage() {
             <option value="desc">Newest liked first</option>
             <option value="asc">Oldest liked first</option>
           </Select>
-        }
+        )}
       />
       {error ? (
         <ErrorBanner onRetry={loadVideos}>{error}</ErrorBanner>
       ) : (
-        <VideoGrid videos={videos} loading={loading} />
+        <VideoGrid videos={videos} loading={loading} empty={
+          <EmptyState title="No liked videos yet">
+            Add the folder your liked videos are in, and they show up here.
+            <div className="mt-4"><Link to="/manage" className={buttonClass()}>Manage library</Link></div>
+          </EmptyState>
+        } />
       )}
       <div ref={sentinelRef} />
-      <FeedFooter loading={loading} hasMore={hasMore} count={videos.length} />
+      <FeedFooter loading={loading} count={videos.length} />
     </Page>
   )
 }

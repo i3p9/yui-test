@@ -64,6 +64,11 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			},
 		});
 
+		// Videos the Fetch button would work on (the same set as POST /fetch), each counted once.
+		const toFetch = await prisma.video.count({
+			where: { OR: [{ hasCompleteMetadata: false, missingOnDisk: false }, { thumbnailSource: { not: "original" } }] },
+		});
+
 		// Check write permissions for each library
 		const libraryPermissions: Array<{
 			path: string;
@@ -97,6 +102,7 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			incompleteTotal: total,
 			fromFilename,
 			generatedThumbnailsCount,
+			toFetch,
 			libraryPermissions,
 			canWriteToLibraries,
 		};

@@ -92,10 +92,13 @@ body {
   color: var(--accent);
 }
 
-/* One visible focus ring for keyboard users everywhere. */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* One visible focus ring for keyboard users everywhere. In the base layer so an
+   element whose wrapper shows focus can turn it off with outline-none. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 /* Watch page player: reserve a fixed 16:9 box from the first paint so nothing

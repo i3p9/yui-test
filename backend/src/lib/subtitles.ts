@@ -15,6 +15,7 @@ function clean(line: string): string {
 	return line
 		.replace(/<[^>]*>/g, "") // <c>, <i>, inline <00:00:01.000> stamps
 		.replace(/&[a-z#0-9]+;/gi, (e) => ENTITIES[e.toLowerCase()] ?? " ")
+		.replace(/\[[^\]]*\]/g, " ") // [Music], [Applause]
 		.replace(/^\s*(?:>>|-)\s*/, "") // speaker-change marks
 		.replace(/\s+/g, " ")
 		.trim();
@@ -34,7 +35,7 @@ export function parseSubtitles(content: string): TextChunk[] {
 		const startMs = toMs(rows[at].match(TIMING)![1]);
 		for (const raw of rows.slice(at + 1)) {
 			const text = clean(raw);
-			if (!text || recent.includes(text)) continue;
+			if (!text || /^\([^)]*\)$/.test(text) || recent.includes(text)) continue; // or only a sound, like "(chimes)"
 			lines.push({ startMs, text });
 			recent.push(text);
 			if (recent.length > 2) recent.shift();

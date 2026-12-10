@@ -76,3 +76,8 @@ docs/feature/downloader/youtube/
 
 # Per-machine compose settings (see docker-compose.override.example.yml)
 docker-compose.override.yml
+
+# Local design tooling (Impeccable) and Claude Code settings
+.claude/
+.impeccable/
+PRODUCT.md

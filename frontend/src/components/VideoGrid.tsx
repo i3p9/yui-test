@@ -1,23 +1,41 @@
 import { VideoCard, VideoCardSkeleton, type VideoCardData } from './VideoCard'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { plural } from '../utils/format'
 import { EmptyState, Spinner } from './ui'
+import { getProgressFor } from '../lib/api'
 
 interface VideoGridProps {
   videos: VideoCardData[]
-  progress?: Record<string, number> // videoId -> percentage
   hideChannel?: boolean
   /** First load: show placeholder cards instead of the empty state. */
   loading?: boolean
+  /** Replaces the default "No videos" state. */
+  empty?: ReactNode
 }
 
 export const gridClass = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
 
-export function VideoGrid({ videos, progress, hideChannel, loading }: VideoGridProps) {
+/** Percent watched for each video shown, fetched as more videos appear (e.g. infinite scroll). */
+function useProgress(videos: VideoCardData[]) {
+  const [progress, setProgress] = useState<Record<string, number>>({})
+  const ids = videos.map((v) => v.videoId).filter((id) => !(id in progress))
+  const key = ids.join(',')
+  useEffect(() => {
+    if (!key) return
+    getProgressFor(key.split(','))
+      .then((r) => setProgress((p) => ({ ...p, ...Object.fromEntries(key.split(',').map((id) => [id, r.progress[id] ?? 0])) })))
+      .catch(() => {})
+  }, [key])
+  return progress
+}
+
+export function VideoGrid({ videos, hideChannel, loading, empty }: VideoGridProps) {
+  const progress = useProgress(videos)
   if (loading && videos.length === 0) {
     return <div className={gridClass}>{Array.from({ length: 12 }, (_, i) => <VideoCardSkeleton key={i} />)}</div>
   }
   if (videos.length === 0) {
+    if (empty) return <>{empty}</>
     return (
       <EmptyState
         title="No videos"
@@ -30,16 +48,13 @@ export function VideoGrid({ videos, progress, hideChannel, loading }: VideoGridP
   return (
     <div className={gridClass}>
       {videos.map((video) => (
-        <VideoCard key={video.videoId} video={video} progress={progress?.[video.videoId]} hideChannel={hideChannel} />
+        <VideoCard key={video.videoId} video={video} progress={progress[video.videoId]} hideChannel={hideChannel} />
       ))}
     </div>
   )
 }
 
-/** Below an infinitely scrolling grid: spinner while the next page loads, marker at the end. */
-export function FeedFooter({ loading, hasMore, count }: { loading: boolean; hasMore: boolean; count: number }) {
-  if (count === 0) return null
-  if (loading) return <Spinner />
-  if (hasMore) return null
-  return <p className="py-10 text-center text-sm text-zinc-600">{plural(count, 'video')}</p>
+/** Below an infinitely scrolling grid: a spinner while the next page loads. */
+export function FeedFooter({ loading, count }: { loading: boolean; count: number }) {
+  return loading && count > 0 ? <Spinner /> : null
 }

@@ -13,6 +13,7 @@ export const thumbnailsDir = () => join(dataDir(), "thumbnails");
 export const metadataFolder = () => join(dataDir(), "metadata");
 export const downloadsDir = () => join(dataDir(), "downloads");
 export const transcriptsDir = () => join(dataDir(), "transcripts");
+export const whisperDir = () => join(dataDir(), "whisper");
 export const scanScheduleFile = () => join(dataDir(), "scan-schedule.json");
 
 /**
