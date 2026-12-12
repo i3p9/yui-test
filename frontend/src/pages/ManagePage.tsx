@@ -8,6 +8,7 @@ import { ScanButton, ScanProgressPanel, useScanStatus } from '../components/Scan
 import { ScanSection } from '../components/ScanSection'
 import { MissingInfoSection } from '../components/MissingInfoSection'
 import { ResetRow } from '../components/ResetRow'
+import { CookiesRow } from '../components/CookiesRow'
 import { buttonClass, cx, Page, PageHeader, Row, Section } from '../components/ui'
 import { formatBytes, plural, timeAgo } from '../utils/format'
 
@@ -44,6 +45,7 @@ export function ManagePage() {
         <LibraryManager onChange={refresh} />
         <ScanSection history={history} onRefresh={refresh} />
         <MissingInfoSection key={refreshKey} />
+        <Section><CookiesRow /></Section>
         <Section title="Appearance">
           <Row label="Accent colour"><AccentPicker /></Row>
         </Section>

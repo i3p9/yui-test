@@ -7,7 +7,7 @@ import type { Library } from '../types';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatBytes, plural, timeAgo } from '../utils/format';
 import { saveText } from '../lib/save-text';
-import { Button, Checkbox, Drawer, ErrorBanner, Field, IconButton, Input, Menu, Notice, Page, PageHeader, ProgressBar,
+import { Button, buttonClass, Checkbox, Drawer, ErrorBanner, Field, IconButton, Input, Menu, Notice, Page, PageHeader, ProgressBar,
   Row, Section, Select, StatusBadge } from '../components/ui';
 
 const activeStatuses = ['queued', 'running', 'cancelling'];
@@ -273,16 +273,14 @@ function HistoryList({ activity, page, setPage, busy, act, showLog }: {
   </>;
 }
 
-/** Schedule, cookies, tools and import: set once, rarely touched. */
+/** Schedule, tools and import: set once, rarely touched. Cookies are in Manage. */
 function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSettings | null; libraries: Library[]; onSaved: () => void }) {
-  const [cookies, setCookies] = useState<{ present: boolean; modifiedAt: string | null } | null>(null);
   const [tools, setTools] = useState<Awaited<ReturnType<typeof downloads.tools>> | null>(null);
   const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [archive, setArchive] = useState<{ count: number; content: string } | null>(null);
   useEffect(() => {
     downloads.archive().then(setArchive).catch(e => setError(e.message));
-    downloads.cookies().then(setCookies).catch(e => setError(e.message));
     downloads.tools().then(setTools).catch(e => setError(e.message));
   }, []);
   const run = async (action: () => Promise<unknown>) => {
@@ -291,12 +289,6 @@ function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSet
   };
   const schedule = (value: string) => settings && run(() => downloads.saveSettings(value === 'off'
     ? { scheduleEnabled: false, intervalHours: settings.intervalHours } : { scheduleEnabled: true, intervalHours: Number(value) }));
-  const uploadCookies = async (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > 1024 * 1024) { setError('Cookie file is over 1 MB'); return; }
-    const content = await file.text();
-    await run(async () => { await downloads.uploadCookies(content); setCookies(await downloads.cookies()); });
-  };
   const options = settings && !INTERVALS.includes(settings.intervalHours) ? [...INTERVALS, settings.intervalHours].sort((a, b) => a - b) : INTERVALS;
 
   return <div className="space-y-6">
@@ -307,12 +299,8 @@ function SettingsPanel({ settings, libraries, onSaved }: { settings: DownloadSet
           <option value="off">Manually</option>{options.map(h => <option key={h} value={h}>{intervalLabel(h)}</option>)}
         </Select>
       </Row>
-      <Row label="YouTube cookies" detail={cookies?.present ? `Added ${formatDate(cookies.modifiedAt)}` : 'For liked videos and private playlists'}>
-        <label className="inline-flex h-8 cursor-pointer items-center border border-zinc-700 bg-zinc-900 px-3 text-[13px] font-medium text-zinc-200 hover:border-zinc-500">
-          {cookies?.present ? 'Replace' : 'Add'}
-          <input type="file" accept=".txt" className="sr-only" disabled={busy} onChange={e => { void uploadCookies(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
-        </label>
-        {cookies?.present && <Menu label="Cookie options" items={[{ label: 'Remove cookies', danger: true, onSelect: () => run(async () => { await downloads.deleteCookies(); setCookies(await downloads.cookies()); }) }]} />}
+      <Row label="YouTube cookies" detail="Shared with the caption fetch, so they live in Manage">
+        <Link to="/manage" className={buttonClass()}>Open</Link>
       </Row>
       <Row label="yt-dlp" detail={tools && `ffmpeg ${tools.ffmpeg?.match(/version (\S+)/)?.[1] ?? tools.ffmpeg ?? 'missing'} · Node ${tools.node}`}>
         {tools && <StatusBadge tone={tools.ready ? 'success' : 'error'}>{tools.ytDlp ?? 'Missing'}</StatusBadge>}

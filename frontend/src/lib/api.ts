@@ -446,3 +446,11 @@ export const searchFull = (
 		totalResults: number;
 	}>(`/search?${searchParams.toString()}`);
 };
+
+// YouTube cookies, for age-restricted videos, likes and private playlists
+export type CookieStatus = { present: boolean; modifiedAt: string | null; expiresAt: string | null };
+export const getCookies = () => fetchAPI<CookieStatus>("/cookies");
+export const uploadCookies = (content: string) =>
+	fetchAPI<CookieStatus>("/cookies", { method: "PUT", body: JSON.stringify({ content }) });
+export const deleteCookies = () => fetchAPI<CookieStatus>("/cookies", { method: "DELETE" });
+export const checkCookies = () => fetchAPI<{ ok: boolean; message: string }>("/cookies/check", { method: "POST" });

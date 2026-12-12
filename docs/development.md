@@ -48,9 +48,10 @@ skipped, so repeat scans are fast.
 Videos without a subtitle file can get YouTube's captions from Manage → Missing info →
 Transcripts. They're saved in `data/transcripts/`, never next to the media, which may be
 read-only. Videos YouTube has no captions for are remembered and not asked for again.
-If YouTube refuses the server, fetch them on another machine: **List** saves the missing
-videos for `yt-dlp -a`, and `<id>.en-orig.vtt` (or `.en.vtt`) files copied into `data/transcripts/` are
-imported on the next Fetch without asking YouTube.
+If YouTube refuses the server, fetch them on another machine: **Save list for yt-dlp** saves the
+missing videos for `yt-dlp -a`, and `<id>.en-orig.vtt` (or `.en.vtt`) files copied into `data/transcripts/` are
+imported on the next Fetch without asking YouTube. Age-restricted videos need YouTube cookies
+(Manage → YouTube cookies); without them they're skipped and tried again next time.
 
 Videos still without text can be transcribed on the server with whisper.cpp (Manage →
 Missing info → Transcribe the rest). The image includes the program; the English model

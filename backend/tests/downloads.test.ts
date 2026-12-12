@@ -8,6 +8,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import Fastify from 'fastify';
 import downloadsRoutes from '../src/routes/downloads.js';
+import cookieRoutes from '../src/routes/cookies.js';
 import configRoutes from '../src/routes/config.js';
 import libraryRoutes from '../src/routes/library.js';
 import dangerRoutes from '../src/routes/danger.js';
@@ -54,6 +55,7 @@ async function setup() {
   clearConfigCache();
   const app = Fastify(); app.addHook('onRequest', authMiddleware);
   await app.register(downloadsRoutes, { prefix: '/api/downloads' });
+  await app.register(cookieRoutes, { prefix: '/api/cookies' });
   await app.register(configRoutes, { prefix: '/api/config' });
   await app.register(libraryRoutes, { prefix: '/api/library' });
   await app.register(dangerRoutes, { prefix: '/api/danger' });
@@ -159,7 +161,7 @@ test('successful worker publishes sidecars, ingests once and never upgrades an a
 test('overlapping sources coalesce scans and liked discovery survives archive skipping', async () => fixture(async f => {
   await source(f);
   const liked = await source(f, { name: 'Likes', url: 'https://www.youtube.com/playlist?list=LL', kind: 'liked', quality: 'best', position: 1 });
-  await writeCookies('# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\ttest\tfixture-only\n');
+  await writeCookies('# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSAPISID\tfixture-only\n');
   process.env.FAKE_IDS = JSON.stringify([idA]); process.env.FAKE_LIKES = JSON.stringify([idA]);
   await downloadService.enqueueAll();
   let scans = 0; const original = ScanOrchestrator.prototype.scan;
@@ -225,7 +227,7 @@ test('downloads never block other jobs; cancellation, descendant cleanup and sub
   const scanLock = acquireBackgroundJob('test-scan-during-download'); assert.ok(scanLock); scanLock();
   const reset = await f.app.inject({ method: 'POST', url: '/api/danger/reset' }); assert.equal(reset.statusCode, 200, reset.body);
   // Cookies are in use by the running download, so changing them waits.
-  assert.equal((await f.app.inject({ method: 'DELETE', url: '/api/downloads/cookies' })).statusCode, 409);
+  assert.equal((await f.app.inject({ method: 'DELETE', url: '/api/cookies' })).statusCode, 409);
   await downloadService.cancel(id); await downloadService.idle();
   assert.equal((await downloadService.getRun(id)).status, 'cancelled');
   await waitUntil(async () => { try { process.kill(pids.child, 0); return false; } catch { return true; } });
@@ -245,14 +247,25 @@ test('imports preview without mutation, apply idempotently and reject conflicts/
   assert.equal((await downloadService.settings()).scheduleEnabled, false);
   const changed = { ...input, groups: [{ ...input.groups[0], quality: 'best' }] };
   assert.equal((await f.app.inject({ method: 'POST', url: '/api/downloads/import', payload: changed })).statusCode, 400);
-  assert.equal((await f.app.inject({ method: 'PUT', url: '/api/downloads/cookies', payload: { content: 'invalid' } })).statusCode, 400);
-  const content = '# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\ttest\tprivate-test-value\n';
-  r = await f.app.inject({ method: 'PUT', url: '/api/downloads/cookies', payload: { content } }); assert.equal(r.statusCode, 200);
+  assert.equal((await f.app.inject({ method: 'PUT', url: '/api/cookies', payload: { content: 'invalid' } })).statusCode, 400);
+  // Checked before saving: YouTube's, signed in, not expired.
+  const put = (content: string) => f.app.inject({ method: 'PUT', url: '/api/cookies', payload: { content } });
+  const cookie = (domain: string, name: string, expires: number) => `# Netscape HTTP Cookie File\n${domain}\tTRUE\t/\tTRUE\t${expires}\t${name}\tprivate-test-value\n`;
+  const later = Math.floor(Date.now() / 1000) + 86400;
+  assert.match((await put(cookie('.example.com', 'SAPISID', later))).json().error, /No YouTube cookies/);
+  assert.match((await put(cookie('.youtube.com', 'PREF', later))).json().error, /aren't signed in/);
+  assert.match((await put(cookie('.youtube.com', 'SAPISID', 1000))).json().error, /expired/);
+  r = await put(cookie('#HttpOnly_.youtube.com', 'SAPISID', later)); assert.equal(r.statusCode, 200);
   assert.ok(!r.body.includes('private-test-value'));
+  assert.equal(r.json().expiresAt, new Date(later * 1000).toISOString());
+  // The live check asks YouTube for one liked video.
+  assert.equal((await f.app.inject({ method: 'POST', url: '/api/cookies/check' })).json().ok, true);
+  process.env.FAKE_LIKES_FAIL = '1';
+  assert.equal((await f.app.inject({ method: 'POST', url: '/api/cookies/check' })).json().ok, false);
   assert.equal((await stat(join(process.env.DATA_DIR!, 'downloads', 'cookies.txt'))).mode & 0o777, 0o600);
   // Unrelated background jobs (scans, metadata) do not block cookie changes.
   const release = acquireBackgroundJob('test-cookie-use'); assert.ok(release);
-  assert.equal((await f.app.inject({ method: 'DELETE', url: '/api/downloads/cookies' })).statusCode, 200); release();
+  assert.equal((await f.app.inject({ method: 'DELETE', url: '/api/cookies' })).statusCode, 200); release();
   assert.ok(!redact('https://example.test/video?token=secret').includes('secret'));
   assert.ok(!redact('https://user:private-password@proxy.test/video').includes('private-password'));
 }));

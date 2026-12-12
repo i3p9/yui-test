@@ -226,7 +226,7 @@ class CaptionFetcher {
 				// is refusing everything for now.
 				if (++failedInARow >= 3) {
 					this.state.error = LIMITED.test(result!.error)
-						? "YouTube is limiting requests. Try again later, or add cookies under Downloads → settings."
+						? "YouTube is limiting requests. Try again later, or add YouTube cookies in Manage."
 						: reason;
 					console.warn(`Captions: stopped, ${this.state.error}`);
 					return;
