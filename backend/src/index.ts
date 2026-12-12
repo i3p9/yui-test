@@ -11,6 +11,7 @@ import { existsSync } from "fs";
 
 // Import routes
 import downloadRoutes from "./routes/downloads.js";
+import cookieRoutes from "./routes/cookies.js";
 import { downloadService, downloadsEnabled } from "./services/download-service.js";
 import scanRoutes from "./routes/scan.js";
 import configRoutes from "./routes/config.js";
@@ -74,6 +75,7 @@ await fastify.register(metadataRoutes, { prefix: "/api/metadata" });
 await fastify.register(dangerRoutes, { prefix: "/api/danger" });
 await fastify.register(searchRoutes, { prefix: "/api/search" });
 await fastify.register(transcriptRoutes, { prefix: "/api/transcripts" });
+await fastify.register(cookieRoutes, { prefix: "/api/cookies" });
 
 // The downloader is optional and isolated: disabled or failing, everything else keeps working.
 if (downloadsEnabled()) {

@@ -186,15 +186,33 @@ export async function cleanupStaging(id: string, snapshot: DownloadSnapshot): Pr
   const { stage } = await stagingDirectory(id, snapshot);
   if (await exists(stage)) await rm(stage, { recursive: true });
 }
-export async function cookieStatus() {
-  const file = join(stateDirectory(), 'cookies.txt');
-  try { const s = await stat(file); return { present: true, modifiedAt: s.mtime.toISOString() }; }
-  catch (e: any) { if (e.code === 'ENOENT') return { present: false, modifiedAt: null }; throw e; }
-}
-export async function writeCookies(content: string): Promise<void> {
+export const cookieFile = () => join(stateDirectory(), 'cookies.txt');
+// YouTube's sign-in cookies; without them the file can't open age-restricted videos or your likes.
+const SIGN_IN = new Set(['SAPISID', '__Secure-3PAPISID', '__Secure-1PSID', '__Secure-3PSID', 'SID', 'LOGIN_INFO']);
+
+/** When the YouTube sign-in in a cookies file runs out (null: only when the browser closes). Throws if it isn't one. */
+export function cookieExpiry(content: string): string | null {
   if (Buffer.byteLength(content) > 1024 * 1024 || !/^# (?:Netscape HTTP Cookie File|HTTP Cookie File)/.test(content)) throw new DownloadError('Upload a Netscape cookies file of at most 1 MiB');
   const lines = content.split(/\r?\n/).filter(l => l.trim() && (!l.startsWith('#') || l.startsWith('#HttpOnly_')));
   if (!lines.length || lines.some(l => l.split('\t').length !== 7)) throw new DownloadError('Invalid Netscape cookie records');
+  const youtube = lines.map(l => l.split('\t')).filter(([domain]) => /(^|\.)youtube\.com$/.test(domain.replace(/^#HttpOnly_/, '')));
+  if (!youtube.length) throw new DownloadError('No YouTube cookies in this file. Export them while on youtube.com.');
+  const expiries = youtube.filter(c => SIGN_IN.has(c[5])).map(c => Number(c[4]));
+  if (!expiries.length) throw new DownloadError("These cookies aren't signed in to YouTube. Sign in, then export again.");
+  const soonest = Math.min(...expiries.map(e => e || Infinity));
+  if (soonest * 1000 < Date.now()) throw new DownloadError('These cookies have expired. Export them again.');
+  return Number.isFinite(soonest) ? new Date(soonest * 1000).toISOString() : null;
+}
+export async function cookieStatus() {
+  try {
+    const [s, content] = await Promise.all([stat(cookieFile()), readFile(cookieFile(), 'utf8')]);
+    let expiresAt: string | null = null;
+    try { expiresAt = cookieExpiry(content); } catch { /* added before these checks; the live check tells */ }
+    return { present: true, modifiedAt: s.mtime.toISOString(), expiresAt };
+  } catch (e: any) { if (e.code === 'ENOENT') return { present: false, modifiedAt: null, expiresAt: null }; throw e; }
+}
+export async function writeCookies(content: string): Promise<void> {
+  cookieExpiry(content);
   await mkdir(stateDirectory(), { recursive: true, mode: 0o700 });
   await chmod(stateDirectory(), 0o700);
   await atomicWrite(join(stateDirectory(), 'cookies.txt'), content);

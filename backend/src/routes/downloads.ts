@@ -4,11 +4,11 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { downloadService } from '../services/download-service.js';
 import { DownloadError } from '../services/download-validation.js';
-import { archiveText, cookieStatus, deleteCookies, readArchive, runDirectory, writeCookies } from '../services/download-storage.js';
+import { archiveText, readArchive, runDirectory } from '../services/download-storage.js';
 import { applyImport, previewImport } from '../services/download-import.js';
 import { redact, toolStatus } from '../services/yt-dlp-runner.js';
 
-// Cookies and the shared archive are read/written by running downloads; change them only while idle.
+// The shared archive is read/written by running downloads; change it only while idle.
 async function whenIdle<T>(fn: () => Promise<T>): Promise<T> {
   if (downloadService.busy) throw new DownloadError('Downloads are running; try again when they finish', 409);
   return fn();
@@ -65,12 +65,6 @@ const downloads: FastifyPluginAsync = async app => {
   app.post('/runs/:id/cancel', request => downloadService.cancel(id(request.params)));
   app.post('/runs/:id/retry', async (request, reply) => reply.code(202).send(await downloadService.retry(id(request.params))));
   app.post('/runs/:id/retry-scan', async (request, reply) => reply.code(202).send(await downloadService.retryScan(id(request.params))));
-  app.get('/cookies', cookieStatus);
-  app.put('/cookies', { bodyLimit: 2 * 1024 * 1024 }, async request => {
-    const { content } = z.object({ content: z.string().max(1024 * 1024) }).strict().parse(request.body);
-    await whenIdle(() => writeCookies(content)); return cookieStatus();
-  });
-  app.delete('/cookies', async () => { await whenIdle(deleteCookies); return cookieStatus(); });
   app.post('/import/preview', { bodyLimit: 10 * 1024 * 1024 }, request => previewImport(request.body));
   app.post('/import', { bodyLimit: 10 * 1024 * 1024 }, request => whenIdle(() => applyImport(request.body)));
   app.get('/tools', toolStatus);

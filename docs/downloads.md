@@ -9,9 +9,10 @@ background worker go away. Browsing and scanning never depend on it.
 The folder you download into has to be a library on the Manage page, and yui needs
 write access to it. In Docker, that means removing `:ro` from the media mount.
 
-Liked videos and private playlists also need your YouTube cookies. Export a
-`cookies.txt` (Netscape format) from a browser where you're logged in, and add it under
-Downloads → settings. One account is supported.
+Liked videos, private playlists and age-restricted videos also need your YouTube cookies.
+Export a `cookies.txt` (Netscape format) from a browser where you're logged in, and add it
+under Manage → YouTube cookies. yui checks the file is signed in and not expired, then asks
+YouTube whether it accepts it; **Check** asks again later. One account is supported.
 
 ## Adding something
 

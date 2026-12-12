@@ -15,7 +15,8 @@ import { SearchService } from '../src/services/search-service.js';
 import { captionFetcher, transcriptStatus } from '../src/services/caption-fetcher.js';
 
 // aaa has auto captions (YouTube refuses the "en" translation of them), bbb is gone
-// from YouTube, ccc is refused this time, ddd's captions were fetched elsewhere and are already in the folder.
+// from YouTube, ccc is refused this time, ddd's captions were fetched elsewhere and are already in the folder,
+// eee, fff and ggg (newest, so asked for first) are age-restricted, which isn't YouTube refusing.
 const FAKE_YTDLP = `#!/bin/sh
 for last; do :; done
 out=""; prev=""
@@ -25,6 +26,7 @@ case "$last" in
   *aaaaaaaaaaa) printf 'WEBVTT\\n\\n00:00:05.000 --> 00:00:07.000\\nthe quarterly earnings call\\n' > "$dir/aaaaaaaaaaa.en-orig.vtt"
     echo "ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests" >&2; exit 1 ;;
   *bbbbbbbbbbb) echo "ERROR: [youtube] bbbbbbbbbbb: Video unavailable" >&2; exit 1 ;;
+  *eeeeeeeeeee|*fffffffffff|*ggggggggggg) echo "ERROR: [youtube] $last: Sign in to confirm your age. This video may be inappropriate for some users. Use --cookies-from-browser or --cookies for the authentication." >&2; exit 1 ;;
   *ddddddddddd) touch "$dir/../asked-for-ddd"; exit 1 ;;
   *) echo "ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests" >&2; exit 1 ;;
 esac
@@ -41,7 +43,7 @@ test('fetches captions, imports ones already in the folder, remembers videos wit
     const library = join(dir, 'channels');
     await writeFile(join(dir, 'config.json'), JSON.stringify({ ...(await loadConfig()), libraries: [{ name: 'Channels', path: library, mediaType: 'channel_archive', skip: false }] }));
     clearConfigCache();
-    for (const [i, id] of ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'ddddddddddd'].entries()) {
+    for (const [i, id] of ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'ddddddddddd', 'eeeeeeeeeee', 'fffffffffff', 'ggggggggggg'].entries()) {
       const base = `2020010${i + 1} - Video ${id} [${id}]`, folder = join(library, 'Chan', base);
       await mkdir(folder, { recursive: true });
       await writeFile(join(folder, `${base}.mp4`), Buffer.alloc(100));
@@ -63,7 +65,7 @@ test('fetches captions, imports ones already in the folder, remembers videos wit
     assert.equal(captionFetcher.state.error, undefined);
     assert.equal(captionFetcher.state.found, 2);
     const status = await transcriptStatus();
-    assert.deepEqual([status.withText, status.none, status.untried], [2, 1, 1]);
+    assert.deepEqual([status.withText, status.none, status.untried], [2, 1, 4]);
     assert.equal((await new SearchService().searchTranscripts('another machine')).items[0]?.video.videoId, 'ddddddddddd');
     assert.equal(existsSync(join(dir, 'asked-for-ddd')), false, 'YouTube is not asked for captions already in the folder');
     const found = await new SearchService().searchTranscripts('earnings');
