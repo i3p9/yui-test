@@ -23,7 +23,9 @@ const GONE =
 // a translation of the auto captions; YouTube has refused translations since Dec 2026.
 const CAPTION_LANGS = ["en-orig", "en-US", "en-GB", "en"];
 const LIMITED =
-	/http error 429|too many requests|sign in to confirm|rate.?limit/i;
+	/http error 429|too many requests|not a bot|rate.?limit/i;
+// Needs a signed-in, age-verified account: not a refusal, so no waiting. Tried again next run.
+const AGE = /confirm your age|age.?restricted|inappropriate for some users/i;
 
 export interface CaptionFetchState {
 	running: boolean;
@@ -211,6 +213,10 @@ class CaptionFetcher {
 				);
 				failedInARow = 0;
 				console.log(`Captions for ${videoId}: none on YouTube`);
+			} else if (AGE.test(result!.error)) {
+				console.log(
+					`Captions for ${videoId}: skipped, age-restricted (needs cookies from a signed-in account)`,
+				);
 			} else {
 				const reason =
 					result!.error.trim().split("\n").pop()?.slice(0, 200) ||
