@@ -1,7 +1,10 @@
-// Comments saved by yt-dlp --write-comments, read from the video's info.json when it's watched.
-// Nothing is stored: the file is the record, as it was when yt-dlp saved it.
-import { readFile } from "fs/promises";
-import { extname } from "path";
+// Comments saved by yt-dlp --write-comments, read when the video is watched. Nothing is stored:
+// the file is the record, as it was when yt-dlp saved it. Either the info.json beside the video,
+// or data/comments/<id>.json (just the comments, fetched later: --print-to-file "%(comments)j").
+import { readdir, readFile } from "fs/promises";
+import { extname, join } from "path";
+import { getPrismaClient } from "../lib/database.js";
+import { commentsDir } from "../lib/paths.js";
 
 export interface Comment {
 	id: string;
@@ -40,16 +43,41 @@ export function threadComments(raw: unknown): Comment[] {
 	return [...threads.values()];
 }
 
-/** From the info.json beside the video (yt-dlp names it after the video), else one yui fetched. */
-export async function readComments(videoPath: string | null, fetchedInfoJson: string | null = null): Promise<Comment[]> {
-	const beside = videoPath ? videoPath.slice(0, -extname(videoPath).length || undefined) + ".info.json" : null;
-	for (const path of [beside, fetchedInfoJson]) {
+/** yt-dlp names the info.json after the video. */
+const besideVideo = (videoPath: string) => videoPath.slice(0, -extname(videoPath).length || undefined) + ".info.json";
+
+/** The first of: the info.json beside the video, data/comments/<id>.json, an info.json yui fetched. */
+export async function readComments(video: { videoId: string; videoPath: string | null; infoJsonPath?: string | null }): Promise<Comment[]> {
+	const sources = [video.videoPath && besideVideo(video.videoPath), join(commentsDir(), `${video.videoId}.json`), video.infoJsonPath];
+	for (const path of sources) {
 		if (!path) continue;
 		try {
-			return threadComments(JSON.parse(await readFile(path, "utf-8")).comments);
+			const data = JSON.parse(await readFile(path, "utf-8"));
+			const comments = threadComments(Array.isArray(data) ? data : data?.comments);
+			if (comments.length) return comments;
 		} catch {
 			// Missing or unreadable: try the next, or the video just has no comments to show.
 		}
 	}
 	return [];
+}
+
+/** Videos with no comments anywhere yet, newest first. Reads each info.json, so it takes a while. */
+export async function missingComments(): Promise<string[]> {
+	const fetched = new Set((await readdir(commentsDir()).catch(() => [] as string[])).map((f) => f.replace(/\.json$/, "")));
+	const videos = await getPrismaClient().video.findMany({
+		where: { missingOnDisk: false }, select: { videoId: true, videoPath: true }, orderBy: { uploadDate: "desc" },
+	});
+	const missing: string[] = [];
+	const queue = videos.filter((v) => !fetched.has(v.videoId));
+	const worker = async () => {
+		for (let v = queue.shift(); v; v = queue.shift()) {
+			// A non-empty "comments" list; no need to parse the whole file to know.
+			const text = await readFile(besideVideo(v.videoPath), "utf-8").catch(() => "");
+			if (!/"comments":\s*\[\s*\{/.test(text)) missing.push(v.videoId);
+		}
+	};
+	await Promise.all(Array.from({ length: 8 }, worker));
+	const order = new Map(videos.map((v, i) => [v.videoId, i]));
+	return missing.sort((a, b) => order.get(a)! - order.get(b)!);
 }

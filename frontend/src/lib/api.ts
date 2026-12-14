@@ -404,6 +404,7 @@ export interface TranscriptStatus {
 export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
 export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
+export const getMissingCommentList = () => fetchAPI<{ count: number; content: string }>("/videos/comments/missing");
 export const startTranscribing = () => fetchAPI<{ started: boolean }>("/transcripts/transcribe", { method: "POST" });
 /** Stops the caption fetch or Whisper, whichever is running. */
 export const stopTranscriptWork = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });

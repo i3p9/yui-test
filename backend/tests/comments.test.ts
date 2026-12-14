@@ -1,10 +1,16 @@
 // Comments from yt-dlp's info.json, threaded the way YouTube shows them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { useDataDir } from '../src/lib/paths.js';
+import { clearConfigCache, loadConfig } from '../src/lib/config.js';
+import { disconnectDatabase, getPrismaClient } from '../src/lib/database.js';
+import { MigrationService } from '../src/services/migration-service.js';
+import { ScanOrchestrator } from '../src/services/scan-orchestrator.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readComments, threadComments } from '../src/services/comments.js';
+import { missingComments, readComments, threadComments } from '../src/services/comments.js';
 
 // The shape yt-dlp writes: one flat list, replies pointing at their parent. A reply to a reply
 // points at that reply, whose id starts with the thread's id.
@@ -25,18 +31,38 @@ test('threads comments in yt-dlp order with replies under their thread', () => {
   assert.equal(threads[1].timestamp, null);
 });
 
-test('a video without saved comments has none', async () => {
+test('comments come from beside the video or data/comments, and the rest are listed as missing', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'yui-comments-test-'));
+  useDataDir(dir);
+  clearConfigCache();
   try {
-    await writeFile(join(dir, 'a [a].info.json'), JSON.stringify({ id: 'a', comments: RAW }));
-    await writeFile(join(dir, 'b.info.json'), JSON.stringify({ id: 'b', comment_count: 12 }));
-    await writeFile(join(dir, 'fetched.info.json'), JSON.stringify({ id: 'c', comments: RAW.slice(0, 1) }));
-    // Beside the video, named after it.
-    assert.equal((await readComments(join(dir, 'a [a].webm'))).length, 2);
-    assert.deepEqual(await readComments(join(dir, 'b.mp4')), []);
-    // No info.json beside it: the one yui fetched, if any.
-    assert.equal((await readComments(join(dir, 'c.mkv'), join(dir, 'fetched.info.json'))).length, 1);
-    assert.deepEqual(await readComments(join(dir, 'd.mkv')), []);
-    assert.deepEqual(await readComments(null), []);
-  } finally { await rm(dir, { recursive: true, force: true }); }
+    execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
+    await new MigrationService().runMigrations();
+    const library = join(dir, 'channels');
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ ...(await loadConfig()), libraries: [{ name: 'Channels', path: library, mediaType: 'channel_archive', skip: false }] }));
+    clearConfigCache();
+    // a: comments in its own info.json. b: fetched later into data/comments. c: none yet.
+    // d: fetched later, but comments are off on YouTube (yt-dlp writes null), so it's not asked for again.
+    const ids = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'ddddddddddd'];
+    for (const [i, id] of ids.entries()) {
+      const base = `2020010${i + 1} - Video ${id} [${id}]`, folder = join(library, 'Chan', base);
+      await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, `${base}.mp4`), Buffer.alloc(100));
+      await writeFile(join(folder, `${base}.info.json`), JSON.stringify({ id, title: `Video ${id}`, uploader: 'Chan', channel_id: 'UC0000000000000000000001', upload_date: `2020010${i + 1}`, duration: 100, ...(i === 0 ? { comments: RAW } : {}) }));
+    }
+    await mkdir(join(dir, 'comments'));
+    await writeFile(join(dir, 'comments', 'bbbbbbbbbbb.json'), JSON.stringify(RAW.slice(0, 1)));
+    await writeFile(join(dir, 'comments', 'ddddddddddd.json'), 'null');
+    await new ScanOrchestrator().scan({ mode: 'full' });
+
+    const video = (id: string) => getPrismaClient().video.findUniqueOrThrow({ where: { videoId: id } });
+    assert.equal((await readComments(await video('aaaaaaaaaaa'))).length, 2);
+    assert.equal((await readComments(await video('bbbbbbbbbbb')))[0].text, 'top comment');
+    assert.deepEqual(await readComments(await video('ccccccccccc')), []);
+    assert.deepEqual(await readComments(await video('ddddddddddd')), []);
+    assert.deepEqual(await missingComments(), ['ccccccccccc']);
+  } finally {
+    await disconnectDatabase();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
