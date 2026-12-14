@@ -5,6 +5,7 @@
 import { LikedVideoOrderService } from '../services/liked-video-order-service.js';
 import { FastifyPluginAsync } from 'fastify';
 import { getPrismaClient } from '../lib/database.js';
+import { readComments } from '../services/comments.js';
 
 const videoRoutes: FastifyPluginAsync = async (fastify) => {
   const prisma = getPrismaClient();
@@ -95,6 +96,14 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
       likedOrder: (await prisma.likedVideo.findUnique({ where: { videoId: id } }))?.likedOrder ?? null,
       filesizeBytes: video.filesizeBytes ? Number(video.filesizeBytes) : null,
     };
+  });
+
+  // GET /api/videos/:id/comments - Comments saved in the video's info.json, if any
+  fastify.get('/:id/comments', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const video = await prisma.video.findUnique({ where: { videoId: id }, select: { videoPath: true, infoJsonPath: true } });
+    if (!video) return reply.code(404).send({ error: 'Video not found' });
+    return { comments: await readComments(video.videoPath, video.infoJsonPath) };
   });
 
   // GET /api/videos/stats/summary - Get overall statistics

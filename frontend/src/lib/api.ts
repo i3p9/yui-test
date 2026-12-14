@@ -454,3 +454,10 @@ export const uploadCookies = (content: string) =>
 	fetchAPI<CookieStatus>("/cookies", { method: "PUT", body: JSON.stringify({ content }) });
 export const deleteCookies = () => fetchAPI<CookieStatus>("/cookies", { method: "DELETE" });
 export const checkCookies = () => fetchAPI<{ ok: boolean; message: string }>("/cookies/check", { method: "POST" });
+
+// Comments saved by yt-dlp in the video's info.json
+export type Comment = {
+	id: string; author: string; text: string; likes: number; timestamp: number | null;
+	pinned: boolean; hearted: boolean; byUploader: boolean; verified: boolean; replies: Comment[];
+};
+export const getComments = (videoId: string) => fetchAPI<{ comments: Comment[] }>(`/videos/${videoId}/comments`);

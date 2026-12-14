@@ -65,6 +65,9 @@ place once complete, so a scan never sees half-written files. If that move fails
 example because of permissions or a name clash, yui pauses downloads and shows why.
 Existing files are never overwritten.
 
+The info.json includes the video's top 100 comments and up to 5 replies each, shown under
+the video. That's a few extra requests per video; `DOWNLOAD_COMMENTS=false` turns it off.
+
 ## yt-dlp
 
 The Docker image updates yt-dlp when it starts and once a day, because YouTube breaks

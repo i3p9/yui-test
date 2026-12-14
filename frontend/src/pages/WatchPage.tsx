@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
+import { LinkedText } from "../components/LinkedText";
+import { Comments } from "../components/Comments";
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import Plyr from "plyr-react";
 import "plyr-react/plyr.css";
@@ -61,22 +63,6 @@ const PLYR_OPTIONS = {
 };
 
 const pulse = "bg-zinc-800 animate-pulse";
-
-/** Links in a description: web addresses open in a new tab, times like 3:22 seek the player. */
-function Description({ text, onSeek }: { text: string; onSeek: (seconds: number) => void }) {
-	return (
-		<>
-			{text.split(/(https?:\/\/[^\s]+|\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g).map((part, i) => {
-				if (i % 2 === 0) return part;
-				if (part.startsWith("http")) {
-					return <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="font-medium text-white underline decoration-zinc-500 underline-offset-2 hover:decoration-white">{part}</a>;
-				}
-				const seconds = part.split(":").reduce((total, n) => total * 60 + Number(n), 0);
-				return <button key={i} type="button" onClick={() => onSeek(seconds)} className="font-medium text-white underline decoration-zinc-500 underline-offset-2 hover:decoration-white">{part}</button>;
-			})}
-		</>
-	);
-}
 
 /** "en" → "English"; anything unrecognised stays as it is. */
 function languageName(code: string | null): string {
@@ -314,7 +300,7 @@ export function WatchPage() {
 										{video.description && (
 											<>
 												<div className={`mt-1 whitespace-pre-wrap break-words text-zinc-300 ${showFullDescription ? "" : "line-clamp-3"}`}>
-													<Description text={video.description} onSeek={seek} />
+													<LinkedText text={video.description} onSeek={seek} />
 												</div>
 												{(video.description.length > 200 || video.description.split("\n").length > 3) && (
 													<button onClick={() => setShowFullDescription(!showFullDescription)} className='mt-1 font-semibold hover:text-zinc-300'>
@@ -325,6 +311,7 @@ export function WatchPage() {
 										)}
 									</div>
 								)}
+								<Comments key={video.videoId} videoId={video.videoId} onSeek={seek} />
 							</>
 						) : (
 							<>
