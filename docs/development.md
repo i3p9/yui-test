@@ -53,6 +53,16 @@ missing videos for `yt-dlp -a`, and `<id>.en-orig.vtt` (or `.en.vtt`) files copi
 imported on the next Fetch without asking YouTube. Age-restricted videos need YouTube cookies
 (Manage → YouTube cookies); without them they're skipped and tried again next time.
 
+Comments. yt-dlp's `--write-comments` puts them in the video's `.info.json`; the watch page reads
+them from there when it opens (`GET /api/videos/:id/comments`), so nothing is stored or scanned.
+For your own scripts: `--write-comments --extractor-args "youtube:max_comments=200,100,100,5;comment_sort=top"`.
+Videos saved without them: Manage → Missing info → Comments → **Fetch from YouTube** does it on
+the server, one video about every 30 seconds, and stops if YouTube keeps refusing. To do it elsewhere,
+**Save list for yt-dlp**, then run
+`yt-dlp --skip-download --no-write-info-json --write-comments --print-to-file "%(comments)j" "%(id)s.json" -a missing-comments.txt`
+(with the extractor args above) and copy the `<id>.json` files into `data/comments/`. They're read
+when the info.json beside the video has no comments; a file is never asked for again.
+
 Videos still without text can be transcribed on the server with whisper.cpp (Manage →
 Missing info → Transcribe the rest). The image includes the program; the English model
 (about 60 MB) is downloaded into `data/whisper/` on the first run. It works through one

@@ -5,6 +5,8 @@
 import { LikedVideoOrderService } from '../services/liked-video-order-service.js';
 import { FastifyPluginAsync } from 'fastify';
 import { getPrismaClient } from '../lib/database.js';
+import { missingComments, readComments } from '../services/comments.js';
+import { commentFetcher } from '../services/comment-fetcher.js';
 
 const videoRoutes: FastifyPluginAsync = async (fastify) => {
   const prisma = getPrismaClient();
@@ -95,6 +97,28 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
       likedOrder: (await prisma.likedVideo.findUnique({ where: { videoId: id } }))?.likedOrder ?? null,
       filesizeBytes: video.filesizeBytes ? Number(video.filesizeBytes) : null,
     };
+  });
+
+  // GET /api/videos/comments/missing - Videos with no comments saved anywhere, for yt-dlp -a
+  fastify.get('/comments/missing', async () => {
+    const ids = await missingComments();
+    return { count: ids.length, content: ids.map((id) => `https://www.youtube.com/watch?v=${id}\n`).join('') };
+  });
+
+  // Fetching comments from YouTube for videos saved without them
+  fastify.get('/comments/fetch', async () => commentFetcher.state);
+  fastify.post('/comments/fetch', async (_request, reply) => {
+    if (!commentFetcher.start()) return reply.code(409).send({ error: 'Already fetching comments' });
+    return { started: true };
+  });
+  fastify.post('/comments/stop', async () => { commentFetcher.stop(); return { stopping: true }; });
+
+  // GET /api/videos/:id/comments - Comments saved in the video's info.json, if any
+  fastify.get('/:id/comments', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const video = await prisma.video.findUnique({ where: { videoId: id }, select: { videoId: true, videoPath: true, infoJsonPath: true } });
+    if (!video) return reply.code(404).send({ error: 'Video not found' });
+    return { comments: await readComments(video) };
   });
 
   // GET /api/videos/stats/summary - Get overall statistics

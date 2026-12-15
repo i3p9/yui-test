@@ -17,15 +17,16 @@ import { chunkLines, parseSubtitles } from "../lib/subtitles.js";
 import { runYtDlp, type ProcessResult } from "./yt-dlp-runner.js";
 
 // Captions will never come for these; record that so they aren't asked for again.
-const GONE =
+export const GONE =
 	/video unavailable|private video|has been removed|members-only|account .* terminated|not available in your country|no longer available/i;
 // Uploaded captions first, then YouTube's own speech captions (en-orig). "en" is uploaded or
 // a translation of the auto captions; YouTube has refused translations since Dec 2026.
 const CAPTION_LANGS = ["en-orig", "en-US", "en-GB", "en"];
-const LIMITED =
+// Checked before GONE: YouTube's rate limit also says "Video unavailable".
+export const LIMITED =
 	/http error 429|too many requests|not a bot|rate.?limit/i;
 // Needs a signed-in, age-verified account: not a refusal, so no waiting. Tried again next run.
-const AGE = /confirm your age|age.?restricted|inappropriate for some users/i;
+export const AGE = /confirm your age|age.?restricted|inappropriate for some users/i;
 
 export interface CaptionFetchState {
 	running: boolean;
@@ -200,7 +201,7 @@ class CaptionFetcher {
 				console.log(
 					`Captions for ${videoId}: found (${best.slice(videoId.length + 1, -4)})`,
 				);
-			} else if (!result!.error || GONE.test(result!.error)) {
+			} else if (!result!.error || (GONE.test(result!.error) && !LIMITED.test(result!.error))) {
 				await saveTranscript(
 					videoId,
 					{

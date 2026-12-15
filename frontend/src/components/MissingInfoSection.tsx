@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, getTranscriptStatus, importLikedOrder,
-  getMissingCaptionList, startCaptionFetch, startTranscribing, startChannelImageDownload, startMetadataFetch, stopTranscriptWork, type LikedOrderStatus, type TranscriptStatus,
+  getMissingCaptionList, getMissingCommentList, getCommentFetchStatus, startCommentFetch, stopCommentFetch, startCaptionFetch, startTranscribing, startChannelImageDownload, startMetadataFetch, stopTranscriptWork, type CommentFetchStatus, type LikedOrderStatus, type TranscriptStatus,
 } from '../lib/api'
 import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
 import { Button, Checkbox, Row, Section } from './ui'
@@ -17,8 +17,52 @@ export function MissingInfoSection() {
       <VideoDetailsRow />
       <ChannelArtRow />
       <TranscriptsRow />
+      <CommentsRow />
       <LikedOrderRow />
     </Section>
+  )
+}
+
+/** Comments for videos saved without them. Finding them reads every info.json, so it's done on request. */
+function CommentsRow() {
+  const [detail, setDetail] = useState<ReactNode>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [run, setRun] = useState<CommentFetchStatus | null>(null)
+  const running = !!run?.running
+
+  useEffect(() => { getCommentFetchStatus().then(setRun).catch(() => {}) }, [])
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => getCommentFetchStatus().then(setRun).catch(() => {}), 2000)
+    return () => clearInterval(timer)
+  }, [running])
+
+  const act = async (action: () => Promise<unknown>) => {
+    setDetail(undefined)
+    try { await action(); setRun(await getCommentFetchStatus()) } catch (e) { setDetail(<span className="text-red-400">{err(e, 'Could not start')}</span>) }
+  }
+  const save = async () => {
+    setBusy(true); setDetail('Checking every video…')
+    try {
+      const list = await getMissingCommentList()
+      if (list.count) saveText('missing-comments.txt', list.content)
+      setDetail(list.count ? `${list.count.toLocaleString()} videos without comments` : 'Every video has comments')
+    } catch (e) { setDetail(<span className="text-red-400">{err(e, 'Could not make the list')}</span>) }
+    finally { setBusy(false) }
+  }
+  const status = running ? run.note ?? `${run.done.toLocaleString()} of ${run.total.toLocaleString()} · ${run.found.toLocaleString()} saved`
+    : run?.error ? <span className="text-red-400">{run.error}</span>
+    : run?.total ? `${run.found.toLocaleString()} saved last time`
+    : undefined
+  return (
+    <Row label="Comments" detail={detail ?? status}>
+      {running
+        ? <Button onClick={() => act(stopCommentFetch)}>Stop</Button>
+        : <>
+            <Button disabled={busy} onClick={save}>Save list for yt-dlp</Button>
+            <Button disabled={busy} onClick={() => act(startCommentFetch)}>Fetch from YouTube</Button>
+          </>}
+    </Row>
   )
 }
 

@@ -101,6 +101,10 @@ test('URL normalization and argument policies reject unsafe inputs and preserve 
       else assert.equal(args[args.indexOf('-f') + 1], `bv[height<=${quality === '720p' ? 720 : 1080}]+ba/b[height<=${quality === '720p' ? 720 : 1080}]`);
     }
     assert.ok(!downloadArgs(f.snapshot, 'test', f.library).includes('--dateafter'));
+    assert.ok(downloadArgs(f.snapshot, 'test', f.library).includes('--write-comments'));
+    process.env.DOWNLOAD_COMMENTS = 'false';
+    try { assert.ok(!downloadArgs(f.snapshot, 'test', f.library).includes('--write-comments')); }
+    finally { delete process.env.DOWNLOAD_COMMENTS; }
   });
 });
 

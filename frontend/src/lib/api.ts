@@ -404,6 +404,11 @@ export interface TranscriptStatus {
 export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
 export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
+export const getMissingCommentList = () => fetchAPI<{ count: number; content: string }>("/videos/comments/missing");
+export interface CommentFetchStatus { running: boolean; total: number; done: number; found: number; note?: string; error?: string }
+export const getCommentFetchStatus = () => fetchAPI<CommentFetchStatus>("/videos/comments/fetch");
+export const startCommentFetch = () => fetchAPI<{ started: boolean }>("/videos/comments/fetch", { method: "POST" });
+export const stopCommentFetch = () => fetchAPI<{ stopping: boolean }>("/videos/comments/stop", { method: "POST" });
 export const startTranscribing = () => fetchAPI<{ started: boolean }>("/transcripts/transcribe", { method: "POST" });
 /** Stops the caption fetch or Whisper, whichever is running. */
 export const stopTranscriptWork = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });
@@ -454,3 +459,10 @@ export const uploadCookies = (content: string) =>
 	fetchAPI<CookieStatus>("/cookies", { method: "PUT", body: JSON.stringify({ content }) });
 export const deleteCookies = () => fetchAPI<CookieStatus>("/cookies", { method: "DELETE" });
 export const checkCookies = () => fetchAPI<{ ok: boolean; message: string }>("/cookies/check", { method: "POST" });
+
+// Comments saved by yt-dlp in the video's info.json
+export type Comment = {
+	id: string; author: string; text: string; likes: number; timestamp: number | null;
+	pinned: boolean; hearted: boolean; byUploader: boolean; verified: boolean; replies: Comment[];
+};
+export const getComments = (videoId: string) => fetchAPI<{ comments: Comment[] }>(`/videos/${videoId}/comments`);

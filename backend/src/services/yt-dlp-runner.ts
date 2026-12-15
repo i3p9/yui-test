@@ -26,6 +26,8 @@ export function downloadArgs(snapshot: DownloadSnapshot, id: string, stage: stri
     '--print-to-file', 'after_move:{"id":%(id)j,"filepath":%(filepath)j}', join(runDirectory(id), 'completed.jsonl'),
     '--download-archive', join(runDirectory(id), 'archive.txt'),
     '-o', join(stage.replaceAll('%', '%%'), layout)];
+  // The top 100 comments and a few replies each: about 10–25 requests a video, whatever its size.
+  if (process.env.DOWNLOAD_COMMENTS !== 'false') args.push('--write-comments', '--extractor-args', 'youtube:max_comments=200,100,100,5;comment_sort=top');
   if (snapshot.kind === 'video') args.push('--no-playlist');
   if (snapshot.quality !== 'best') {
     const cap = snapshot.quality === '720p' ? 720 : 1080;

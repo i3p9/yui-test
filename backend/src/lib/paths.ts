@@ -14,6 +14,7 @@ export const metadataFolder = () => join(dataDir(), "metadata");
 export const downloadsDir = () => join(dataDir(), "downloads");
 export const transcriptsDir = () => join(dataDir(), "transcripts");
 export const whisperDir = () => join(dataDir(), "whisper");
+export const commentsDir = () => join(dataDir(), "comments");
 export const scanScheduleFile = () => join(dataDir(), "scan-schedule.json");
 
 /**
