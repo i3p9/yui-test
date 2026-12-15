@@ -405,6 +405,10 @@ export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcript
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
 export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
 export const getMissingCommentList = () => fetchAPI<{ count: number; content: string }>("/videos/comments/missing");
+export interface CommentFetchStatus { running: boolean; total: number; done: number; found: number; note?: string; error?: string }
+export const getCommentFetchStatus = () => fetchAPI<CommentFetchStatus>("/videos/comments/fetch");
+export const startCommentFetch = () => fetchAPI<{ started: boolean }>("/videos/comments/fetch", { method: "POST" });
+export const stopCommentFetch = () => fetchAPI<{ stopping: boolean }>("/videos/comments/stop", { method: "POST" });
 export const startTranscribing = () => fetchAPI<{ started: boolean }>("/transcripts/transcribe", { method: "POST" });
 /** Stops the caption fetch or Whisper, whichever is running. */
 export const stopTranscriptWork = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });

@@ -6,6 +6,7 @@ import { LikedVideoOrderService } from '../services/liked-video-order-service.js
 import { FastifyPluginAsync } from 'fastify';
 import { getPrismaClient } from '../lib/database.js';
 import { missingComments, readComments } from '../services/comments.js';
+import { commentFetcher } from '../services/comment-fetcher.js';
 
 const videoRoutes: FastifyPluginAsync = async (fastify) => {
   const prisma = getPrismaClient();
@@ -103,6 +104,14 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
     const ids = await missingComments();
     return { count: ids.length, content: ids.map((id) => `https://www.youtube.com/watch?v=${id}\n`).join('') };
   });
+
+  // Fetching comments from YouTube for videos saved without them
+  fastify.get('/comments/fetch', async () => commentFetcher.state);
+  fastify.post('/comments/fetch', async (_request, reply) => {
+    if (!commentFetcher.start()) return reply.code(409).send({ error: 'Already fetching comments' });
+    return { started: true };
+  });
+  fastify.post('/comments/stop', async () => { commentFetcher.stop(); return { stopping: true }; });
 
   // GET /api/videos/:id/comments - Comments saved in the video's info.json, if any
   fastify.get('/:id/comments', async (request, reply) => {

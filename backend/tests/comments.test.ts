@@ -1,7 +1,7 @@
 // Comments from yt-dlp's info.json, threaded the way YouTube shows them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { useDataDir } from '../src/lib/paths.js';
 import { clearConfigCache, loadConfig } from '../src/lib/config.js';
@@ -11,6 +11,7 @@ import { ScanOrchestrator } from '../src/services/scan-orchestrator.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { missingComments, readComments, threadComments } from '../src/services/comments.js';
+import { commentFetcher } from '../src/services/comment-fetcher.js';
 
 // The shape yt-dlp writes: one flat list, replies pointing at their parent. A reply to a reply
 // points at that reply, whose id starts with the thread's id.
@@ -43,7 +44,8 @@ test('comments come from beside the video or data/comments, and the rest are lis
     clearConfigCache();
     // a: comments in its own info.json. b: fetched later into data/comments. c: none yet.
     // d: fetched later, but comments are off on YouTube (yt-dlp writes null), so it's not asked for again.
-    const ids = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'ddddddddddd'];
+    // e: gone from YouTube. f: age-restricted, so it's tried again next time.
+    const ids = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc', 'ddddddddddd', 'eeeeeeeeeee', 'fffffffffff'];
     for (const [i, id] of ids.entries()) {
       const base = `2020010${i + 1} - Video ${id} [${id}]`, folder = join(library, 'Chan', base);
       await mkdir(folder, { recursive: true });
@@ -60,8 +62,30 @@ test('comments come from beside the video or data/comments, and the rest are lis
     assert.equal((await readComments(await video('bbbbbbbbbbb')))[0].text, 'top comment');
     assert.deepEqual(await readComments(await video('ccccccccccc')), []);
     assert.deepEqual(await readComments(await video('ddddddddddd')), []);
-    assert.deepEqual(await missingComments(), ['ccccccccccc']);
+    assert.deepEqual(await missingComments(), ['fffffffffff', 'eeeeeeeeeee', 'ccccccccccc']);
+
+    // Fetching them, with a stand-in for yt-dlp that writes where --print-to-file says.
+    const fake = join(dir, 'yt-dlp');
+    await writeFile(fake, `#!/bin/sh
+for last; do :; done
+out=""; prev=""
+for a; do [ "$prev" = "%(comments)j" ] && out="$a"; prev="$a"; done
+case "$last" in
+  *ccccccccccc) echo '${JSON.stringify(RAW)}' > "$out" ;;
+  *eeeeeeeeeee) echo "ERROR: [youtube] eeeeeeeeeee: Video unavailable" >&2; exit 1 ;;
+  *) echo "ERROR: [youtube] $last: Sign in to confirm your age" >&2; exit 1 ;;
+esac
+`);
+    await chmod(fake, 0o755);
+    process.env.YTDLP_PATH = fake;
+    process.env.COMMENT_PAUSE_MS = '0';
+    assert.ok(commentFetcher.start());
+    while (commentFetcher.state.running) await new Promise((done) => setTimeout(done, 20));
+    assert.deepEqual([commentFetcher.state.found, commentFetcher.state.done, commentFetcher.state.error], [1, 3, undefined]);
+    assert.equal((await readComments(await video('ccccccccccc'))).length, 2);
+    assert.deepEqual(await missingComments(), ['fffffffffff']);
   } finally {
+    delete process.env.YTDLP_PATH;
     await disconnectDatabase();
     await rm(dir, { recursive: true, force: true });
   }

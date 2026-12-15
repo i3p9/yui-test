@@ -24,6 +24,7 @@ import dangerRoutes from "./routes/danger.js";
 import searchRoutes from "./routes/search.js";
 import transcriptRoutes from "./routes/transcripts.js";
 import { captionFetcher } from "./services/caption-fetcher.js";
+import { commentFetcher } from "./services/comment-fetcher.js";
 import { transcriber } from "./services/transcriber.js";
 import authRoutes from "./routes/auth.js";
 import { authMiddleware } from "./lib/auth.js";
@@ -155,6 +156,7 @@ fastify.setNotFoundHandler((request, reply) => {
 fastify.addHook("onClose", async () => {
 	await scanScheduler.stop();
 	captionFetcher.stop();
+	commentFetcher.stop();
 	transcriber.stop();
 	try { await downloadService.stop(); } catch (error) { fastify.log.error(error, "Downloader did not stop cleanly"); }
 });
