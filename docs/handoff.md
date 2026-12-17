@@ -21,6 +21,13 @@ Branch `comments` (6faffaf), not yet pushed or merged. It holds:
 - [ ] Captions: Whisper stopped with ~144 left (cause unknown, check `docker compose logs | grep -i whisper`). Try Transcripts → Fetch from YouTube first (after deploying, so the rate-limit fix is in). Don't run the caption and comment fetches at the same time.
 - [ ] NAS download script (`download_videos.service`, daily 02:00): captions options are in (`--write-subs --write-auto-subs --sub-langs "en.*" --ignore-errors`). Confirm `--write-comments --extractor-args "youtube:max_comments=200,100,100,5;comment_sort=top"` is in COMMON_OPTS, then test on a new video (`sudo systemctl start --no-block download_videos.service`) and check its folder for `.en-orig.vtt` and comments in the `.info.json`.
 
+## Landing page (uncommitted)
+
+- `docs/site/` (index.html, style.css, home.webp, favicon.svg): static page in the app's dark look, published by `.github/workflows/pages.yml` on pushes to main that touch `docs/site/`.
+- [ ] User: Settings → Pages → Source: GitHub Actions, then run the workflow once.
+- Repo URL `i3p9/yui-test` is hard-coded in index.html (5 places); change it if the repo is renamed.
+- `home.webp` is `docs/screenshots/home.png` resized; regenerate with `cwebp -q 82 -resize 1600 0` if the screenshot changes.
+
 ## Next
 
 - [ ] If the comment check is slow on the NAS: read only the start of each info.json in `missingComments()` (backend/src/services/comments.ts).
