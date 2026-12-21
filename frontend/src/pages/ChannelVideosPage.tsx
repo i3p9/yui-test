@@ -20,6 +20,7 @@ interface Video {
   thumbnailSource?: string | null
 }
 
+const HIDE_KEY = 'yui_hide_watched'
 const SORTS = [['uploadDate', 'Latest'], ['title', 'A–Z'], ['durationSeconds', 'Longest']] as const
 
 export function ChannelVideosPage() {
@@ -31,10 +32,11 @@ export function ChannelVideosPage() {
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
   const [sort, setSort] = useState<string>('uploadDate')
+  const [hideWatched, setHideWatched] = useState(() => localStorage.getItem(HIDE_KEY) === '1')
 
   useEffect(() => {
     if (uploaderId) loadVideos()
-  }, [uploaderId, page, sort])
+  }, [uploaderId, page, sort, hideWatched])
 
   const loadVideos = async () => {
     if (!uploaderId) return
@@ -42,7 +44,7 @@ export function ChannelVideosPage() {
     try {
       setLoading(true)
       setError(null)
-      const response = await getChannelVideos(uploaderId, { page, limit: 40, sort })
+      const response = await getChannelVideos(uploaderId, { page, limit: 40, sort, hideWatched: hideWatched ? 1 : undefined })
       setChannel(response.channel)
       // Page 1 replaces the list (handles sort/channel changes); subsequent pages append
       setVideos((prev) => (page === 1 ? response.videos : [...prev, ...response.videos]))
@@ -89,6 +91,10 @@ export function ChannelVideosPage() {
           // page 1 replaces the list
           <Chip key={value} active={sort === value} onClick={() => { setSort(value); setPage(1) }}>{label}</Chip>
         ))}
+        <Chip active={hideWatched} onClick={() => {
+          localStorage.setItem(HIDE_KEY, hideWatched ? '0' : '1')
+          setHideWatched(!hideWatched); setPage(1)
+        }}>Hide watched</Chip>
       </ChipRow>
 
       <h2 className="sr-only">Videos</h2>

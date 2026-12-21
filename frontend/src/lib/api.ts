@@ -163,6 +163,7 @@ export const getVideoStats = () =>
 export const getLatestVideos = (params?: {
 	page?: number;
 	limit?: number;
+	gone?: boolean;
 }) => {
 	const searchParams = new URLSearchParams();
 	if (params) {
@@ -192,7 +193,7 @@ export const getChannelBannerUrl = (uploaderId: string) =>
 
 export const getChannelVideos = (
 	uploaderId: string,
-	params?: { page?: number; limit?: number; sort?: string }
+	params?: { page?: number; limit?: number; sort?: string; hideWatched?: 1 }
 ) => {
 	const searchParams = new URLSearchParams();
 	if (params) {
@@ -280,6 +281,9 @@ export const updateWatchProgress = (
 
 export const getWatchProgress = (videoId: string) =>
 	fetchAPI<{ progress: any | null }>(`/progress/${videoId}`);
+
+export const markWatched = (videoId: string) =>
+	fetchAPI<{ success: boolean }>(`/progress/${videoId}/watched`, { method: "POST" });
 
 export const clearWatchProgress = (videoId: string) =>
 	fetchAPI<{ success: boolean }>(`/progress/${videoId}`, { method: "DELETE" });

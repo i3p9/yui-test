@@ -47,15 +47,22 @@ const libraryRoutes: FastifyPluginAsync = async (fastify) => {
   const prisma = getPrismaClient();
 
   // GET /api/library/latest - Get latest videos (mixed from all libraries)
+  // ?gone=true: only videos gone from YouTube, or whose channel is
   fastify.get('/latest', async (request, reply) => {
     const query = request.query as any;
-    const { page = 1, limit = 20 } = query;
+    const { page = 1, limit = 20, gone } = query;
 
     const skip = (Number(page) - 1) * Number(limit);
+    const goneChannels = gone === 'true'
+      ? (await prisma.channel.findMany({ where: { goneFromYoutube: true }, select: { uploaderId: true } })).map((c) => c.uploaderId)
+      : [];
+    const where = gone === 'true'
+      ? { missingOnDisk: false, OR: [{ goneFromYoutube: true }, { uploaderId: { in: goneChannels } }] }
+      : { missingOnDisk: false };
 
     const [videos, total] = await Promise.all([
       prisma.video.findMany({
-        where: { missingOnDisk: false },
+        where,
         skip,
         take: Number(limit),
         orderBy: [
@@ -77,7 +84,7 @@ const libraryRoutes: FastifyPluginAsync = async (fastify) => {
           filesizeBytes: true,
         },
       }),
-      prisma.video.count({ where: { missingOnDisk: false } }),
+      prisma.video.count({ where }),
     ]);
 
     const videosWithConvertedSize = videos.map((v) => ({
@@ -192,6 +199,11 @@ const libraryRoutes: FastifyPluginAsync = async (fastify) => {
     const { uploaderId } = request.params as { uploaderId: string };
     const query = request.query as any;
     const { page = 1, limit = 20, sort = 'uploadDate' } = query;
+    const where = {
+      uploaderId,
+      missingOnDisk: false,
+      ...(query.hideWatched === '1' ? { NOT: { watchProgress: { is: { completed: true } } } } : {}),
+    };
 
     const skip = (Number(page) - 1) * Number(limit);
 
@@ -201,10 +213,7 @@ const libraryRoutes: FastifyPluginAsync = async (fastify) => {
 
     const [videos, total, channel] = await Promise.all([
       prisma.video.findMany({
-        where: {
-          uploaderId,
-          missingOnDisk: false,
-        },
+        where,
         skip,
         take: Number(limit),
         orderBy: { [sortField]: sortField === 'title' ? 'asc' : 'desc' },
@@ -223,9 +232,7 @@ const libraryRoutes: FastifyPluginAsync = async (fastify) => {
           filesizeBytes: true,
         },
       }),
-      prisma.video.count({
-        where: { uploaderId, missingOnDisk: false },
-      }),
+      prisma.video.count({ where }),
       prisma.channel.findUnique({
         where: { uploaderId },
       }),

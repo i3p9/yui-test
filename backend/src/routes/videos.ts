@@ -7,6 +7,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { getPrismaClient } from '../lib/database.js';
 import { commentStatus, missingComments, readComments } from '../services/comments.js';
 import { commentFetcher } from '../services/comment-fetcher.js';
+import { readChapters } from '../services/chapters.js';
 
 const videoRoutes: FastifyPluginAsync = async (fastify) => {
   const prisma = getPrismaClient();
@@ -96,6 +97,7 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
       ...video,
       likedOrder: (await prisma.likedVideo.findUnique({ where: { videoId: id } }))?.likedOrder ?? null,
       filesizeBytes: video.filesizeBytes ? Number(video.filesizeBytes) : null,
+      chapters: await readChapters(video),
     };
   });
 

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { LinkedText } from "../components/LinkedText";
 import { Comments } from "../components/Comments";
-import { useParams, useSearchParams, Link } from "react-router-dom";
+import { Chapters, withChapterMarks } from "../components/Chapters";
+import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
 import Plyr from "plyr-react";
 import "plyr-react/plyr.css";
 import {
@@ -18,7 +19,9 @@ import {
 import { EmptyState, Button, buttonClass } from "../components/ui";
 import type { VideoDetails } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useMediaSession } from "../hooks/useMediaSession";
 import { ChannelAvatar } from "../components/ChannelCard";
+import { WatchedMenu } from "../components/WatchedMenu";
 import { formatDuration, formatFullDate, formatUploadDate } from "../utils/format";
 
 interface Video {
@@ -206,6 +209,8 @@ export function WatchPage() {
 			],
 		};
 	}, [loadedId, videoPath, subtitles, transcript]);
+	const chapters = video?.chapters;
+	const options = useMemo(() => withChapterMarks(PLYR_OPTIONS, chapters), [chapters]);
 
 	// Plyr swaps in its own <video> element when it loads a source, so React's
 	// media props never fire. Media events don't bubble, but they do pass through
@@ -229,6 +234,12 @@ export function WatchPage() {
 	}, [loading]);
 
 	useDocumentTitle(video?.title);
+	const navigate = useNavigate();
+	useMediaSession(playerBox, {
+		title: video?.title, artist: video?.uploader, artwork: loadedId && getThumbnailUrl(loadedId, "large"),
+		onPrev: prevVideo ? () => navigate(`/watch/${prevVideo.videoId}`) : undefined,
+		onNext: nextVideo ? () => navigate(`/watch/${nextVideo.videoId}`) : undefined,
+	});
 
 	if (!loading && (error || !video || !videoId)) {
 		const notFound = !error || /not found|404/i.test(error);
@@ -265,7 +276,7 @@ export function WatchPage() {
 				<div className='watch-column md:px-6 md:pt-4 md:box-content'>
 					<div ref={playerBox} className='watch-player bg-[#000]'>
 						{video && source ? (
-							<Plyr ref={playerRef} source={source} options={PLYR_OPTIONS} />
+							<Plyr ref={playerRef} source={source} options={options} />
 						) : (
 							<div className={`w-full h-full ${pulse}`} />
 						)}
@@ -292,11 +303,12 @@ export function WatchPage() {
 											{label}
 										</Link>
 									))}
+									<WatchedMenu videoId={video.videoId} />
 								</div>
 
 								{(video.uploadDate || video.description) && (
 									<div className='mt-4 bg-zinc-900 px-3.5 py-3 text-sm leading-relaxed'>
-										{video.uploadDate && <p className='font-semibold'>{formatFullDate(video.uploadDate)}</p>}
+										{video.uploadDate && <p className='font-semibold'>{formatFullDate(video.uploadDate)}{video.goneFromYoutube && <span className='font-normal text-zinc-400'> · Not on YouTube</span>}</p>}
 										{video.description && (
 											<>
 												<div className={`mt-1 whitespace-pre-wrap break-words text-zinc-300 ${showFullDescription ? "" : "line-clamp-3"}`}>
@@ -311,6 +323,7 @@ export function WatchPage() {
 										)}
 									</div>
 								)}
+								<Chapters chapters={video.chapters} onSeek={seek} />
 								<Comments key={video.videoId} videoId={video.videoId} onSeek={seek} />
 							</>
 						) : (

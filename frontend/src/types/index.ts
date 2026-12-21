@@ -151,6 +151,7 @@ export interface ChannelImageStatus {
 export interface VideoDetails extends Video {
 	uploaderId: string | null;
 	description: string | null;
+	goneFromYoutube?: boolean;
 	tags: string | null;
 	mediaType: string;
 	libraryPath: string;
@@ -162,6 +163,7 @@ export interface VideoDetails extends Video {
 	missingOnDisk: boolean;
 	firstSeenAt: string;
 	transcript?: { source: string; language: string | null } | null;
+	chapters?: Array<{ start: number; title: string }>;
 	subtitles: Array<{
 		id: number;
 		videoId: string;

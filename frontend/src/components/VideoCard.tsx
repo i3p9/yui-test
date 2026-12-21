@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
-import { getThumbnailUrl } from '../lib/api'
+import { clearWatchProgress, getThumbnailUrl, markWatched } from '../lib/api'
 import { formatDuration, formatFullDate, formatUploadDate } from '../utils/format'
 import { ChannelAvatar } from './ChannelCard'
+import { Menu } from './ui'
 
 export interface VideoCardData {
   videoId: string
@@ -19,16 +20,21 @@ interface VideoCardProps {
   video: VideoCardData
   progress?: number // 0-100 percentage
   hideChannel?: boolean // e.g. on a channel's own page
+  /** Shows the "⋮" menu with Mark as watched / unwatched; gets the new percent. */
+  onProgressChange?: (percent: number) => void
 }
 
-export function VideoCard({ video, progress, hideChannel = false }: VideoCardProps) {
+export function VideoCard({ video, progress, hideChannel = false, onProgressChange }: VideoCardProps) {
   // Backend falls back to the original image when no optimized thumbnail exists.
   const thumbnailUrl = video.hasThumbnails || video.thumbnailPath ? getThumbnailUrl(video.videoId, 'small') : null
   const showAvatar = !hideChannel && !!video.uploaderId
 
+  const href = `/watch/${video.videoId}`
+  const watched = progress === 100
+
   return (
-    <Link to={`/watch/${video.videoId}`} className="group block min-w-0">
-      <div className="relative aspect-video overflow-hidden bg-zinc-900">
+    <div className="group min-w-0">
+      <Link to={href} tabIndex={-1} aria-hidden="true" className="relative block aspect-video overflow-hidden bg-zinc-900">
         {thumbnailUrl ? (
           <img src={thumbnailUrl} alt="" loading="lazy"
             className="h-full w-full object-cover transition-opacity group-hover:opacity-90" />
@@ -47,21 +53,30 @@ export function VideoCard({ video, progress, hideChannel = false }: VideoCardPro
             <div className="h-full bg-accent" style={{ width: `${progress}%` }} />
           </div>
         )}
-      </div>
+      </Link>
 
-      <div className="mt-2 flex gap-2.5">
-        {showAvatar && <ChannelAvatar channelId={video.uploaderId!} className="mt-0.5 h-8 w-8" />}
-        <div className="min-w-0">
-          <h3 className="line-clamp-2 text-sm font-medium leading-snug group-hover:text-zinc-300" title={video.title}>
-            {video.title}
-          </h3>
-          {!hideChannel && video.uploader && <p className="mt-0.5 truncate text-xs text-zinc-400">{video.uploader}</p>}
-          {video.uploadDate && (
-            <p className="mt-0.5 text-xs text-zinc-500" title={formatFullDate(video.uploadDate)}>{formatUploadDate(video.uploadDate)}</p>
-          )}
-        </div>
+      <div className="mt-2 flex items-start">
+        <Link to={href} className="flex min-w-0 flex-1 gap-2.5">
+          {showAvatar && <ChannelAvatar channelId={video.uploaderId!} className="mt-0.5 h-8 w-8" />}
+          <div className="min-w-0">
+            <h3 className="line-clamp-2 text-sm font-medium leading-snug group-hover:text-zinc-300" title={video.title}>
+              {video.title}
+            </h3>
+            {!hideChannel && video.uploader && <p className="mt-0.5 truncate text-xs text-zinc-400">{video.uploader}</p>}
+            {video.uploadDate && (
+              <p className="mt-0.5 text-xs text-zinc-500" title={formatFullDate(video.uploadDate)}>{formatUploadDate(video.uploadDate)}</p>
+            )}
+          </div>
+        </Link>
+        {onProgressChange && (
+          <Menu label="More actions" className="-mr-2 flex-shrink-0"
+            icon={<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>}
+            items={[watched
+              ? { label: 'Mark as unwatched', onSelect: () => { onProgressChange(0); void clearWatchProgress(video.videoId).catch(() => {}) } }
+              : { label: 'Mark as watched', onSelect: () => { onProgressChange(100); void markWatched(video.videoId).catch(() => {}) } }]} />
+        )}
       </div>
-    </Link>
+    </div>
   )
 }
 

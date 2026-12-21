@@ -31,6 +31,11 @@ function LikedIcon({ className, filled }: IconProps) {
 		<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />
 	</svg>;
 }
+function OnlyHereIcon({ className, filled }: IconProps) {
+	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+		<rect x="3" y="4" width="18" height="5" fill={filled ? 'currentColor' : 'none'} /><path d="M5 9v11h14V9M10 13h4" />
+	</svg>;
+}
 function ManageIcon({ className, filled }: IconProps) {
 	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={filled ? 2.6 : 1.8}>
 		<path d="M4 7h9m4 0h3M4 17h3m4 0h9" /><circle cx="15" cy="7" r="2" fill={filled ? 'currentColor' : 'none'} /><circle cx="9" cy="17" r="2" fill={filled ? 'currentColor' : 'none'} />
@@ -46,6 +51,7 @@ const NAV_ITEMS = [
 	{ to: "/",          label: "Home",      Icon: HomeIcon,      exact: true  },
 	{ to: "/channels",  label: "Channels",  Icon: ChannelsIcon,  exact: false },
 	{ to: "/liked",     label: "Liked",     Icon: LikedIcon,     exact: false },
+	{ to: "/only-on-yui", label: "Only on yui", Icon: OnlyHereIcon, exact: false },
 ] as const;
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
@@ -134,7 +140,7 @@ export function Layout({ children }: LayoutProps) {
 									className={`flex flex-col items-center gap-1 py-3.5 text-[11px] font-medium transition-colors ${active ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-white"}`}
 								>
 									<Icon className="h-6 w-6" filled={active} />
-									<span>{label}</span>
+									<span className="text-center leading-tight">{label}</span>
 								</Link>
 							);
 						})}
@@ -167,7 +173,7 @@ export function Layout({ children }: LayoutProps) {
 									}`}
 								>
 									<Icon className="h-6 w-6" filled={active} />
-									<span>{label}</span>
+									<span className="text-center leading-tight">{label}</span>
 								</Link>
 							);
 						})}
