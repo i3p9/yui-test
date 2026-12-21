@@ -11,6 +11,8 @@ interface VideoGridProps {
   loading?: boolean
   /** Replaces the default "No videos" state. */
   empty?: ReactNode
+  /** History page: each card's menu removes it from watch history. */
+  onRemove?: (videoId: string) => void
 }
 
 export const gridClass = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
@@ -29,7 +31,7 @@ function useProgress(videos: VideoCardData[]) {
   return [progress, setProgress] as const
 }
 
-export function VideoGrid({ videos, hideChannel, loading, empty }: VideoGridProps) {
+export function VideoGrid({ videos, hideChannel, loading, empty, onRemove }: VideoGridProps) {
   const [progress, setProgress] = useProgress(videos)
   if (loading && videos.length === 0) {
     return <div className={gridClass}>{Array.from({ length: 12 }, (_, i) => <VideoCardSkeleton key={i} />)}</div>
@@ -49,7 +51,8 @@ export function VideoGrid({ videos, hideChannel, loading, empty }: VideoGridProp
     <div className={gridClass}>
       {videos.map((video) => (
         <VideoCard key={video.videoId} video={video} progress={progress[video.videoId]} hideChannel={hideChannel}
-          onProgressChange={(percent) => setProgress((p) => ({ ...p, [video.videoId]: percent }))} />
+          onProgressChange={(percent) => setProgress((p) => ({ ...p, [video.videoId]: percent }))}
+          onRemove={onRemove && (() => onRemove(video.videoId))} />
       ))}
     </div>
   )

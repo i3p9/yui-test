@@ -18,6 +18,9 @@ Branch `chapters-watched-installable-gone` (on top of `missing-info-stats`, not 
 - [x] Installable app: manifest + icons in frontend/public, Media Session hook (hooks/useMediaSession.ts), prev/next = Older/Newer. No service worker.
 - [x] Only on yui: `/only-on-yui` page, `GET /api/library/latest?gone=true` (gone video or gone channel). No availability checker: decided against extra YouTube requests.
 
+Branch `history-page` (on top of `chapters-watched-installable-gone`, not pushed), Session B:
+- [x] History page `/history` (nav item after Only on yui): `GET /api/progress/history?page&limit&q` lists every watch_progress row (started or finished, not missing on disk), last watched first; q matches title or channel. Card ⋮ → "Remove from watch history" = existing DELETE. Test in watched.test.ts; checked headless at 1280 and 390 wide.
+
 ## In progress on the NAS (user's side)
 
 - [ ] Push `missing-info-stats` and `chapters-watched-installable-gone`, merge into main, deploy on the NAS (`git pull && docker compose up -d --build`).
@@ -32,10 +35,9 @@ Branch `chapters-watched-installable-gone` (on top of `missing-info-stats`, not 
 
 ## Next
 
-Session A: done 2026-12-21 (see Now). Session B is next; start with the History page.
+Session A and the History page: done 2026-12-21 (see Now). Next: SponsorBlock.
 
 Session B
-- [ ] History page: watched videos newest first, search, remove. Needs watched state.
 - [ ] SponsorBlock: skip segments in the player, off switch. Use the hash-prefix API so full video IDs aren't sent.
 - [ ] Seek-bar previews: ffmpeg sprite sheets in the background, low priority (i3 NAS), off switch.
 
@@ -46,6 +48,8 @@ Later
 - [ ] Maybe: show the data folder's size in Manage.
 
 ## Notes for the next session
+
+- History: the mobile bottom nav now has 5 items (Home, Channels, Liked, Only on yui, History); fits at 390 wide, not checked narrower. No "clear all history" button.
 
 - Session A loose ends: chapter title only shows in Plyr's tooltip on the exact start second (YouTube-style needs an overlay); no current-chapter highlight; marks are Plyr's faint ticks. "Up next" sidebar and Continue watching row have no watched menu/bars. iOS likely pauses video in the background (no workaround). Not tested on a real phone. The nav now has "Only on yui" (label wraps to two lines on desktop; check mobile bottom nav).
 - Watched/History: marking watched sets `lastWatchedAt` to now; unwatched deletes the row; replaying a watched video recomputes `completed` (>95%) on the next save, so it can turn unwatched again.
