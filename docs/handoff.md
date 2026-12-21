@@ -18,6 +18,11 @@ Branch `chapters-watched-installable-gone` (on top of `missing-info-stats`, not 
 - [x] Installable app: manifest + icons in frontend/public, Media Session hook (hooks/useMediaSession.ts), prev/next = Older/Newer. No service worker.
 - [x] Only on yui: `/only-on-yui` page, `GET /api/library/latest?gone=true` (gone video or gone channel). No availability checker: decided against extra YouTube requests.
 
+Branch `sponsorblock-previews` (off `chapters-watched-installable-gone`, not pushed), Session B, two agents merged by hand; tests 65/65, both typechecks clean:
+- [x] SponsorBlock: `GET /api/videos/:id/segments` (services/sponsorblock.ts, sha256 4-char prefix, 3s timeout, 6h memory cache, `SPONSORBLOCK=false`). hooks/useSponsorSkip.tsx skips "sponsor" only, "Skipped sponsor · Undo" pill. Checked in headless Chromium (desktop with controls showing/hidden, fullscreen layout, light theme, mobile 390px/360px; fixed light-theme colours to stay dark over video and tightened mobile bottom offset to `bottom-13 sm:bottom-16`).
+- [x] Seek-bar previews: services/previews.ts + routes/previews.ts, `data/previews/<id>/sprite.jpg` + `thumbs.vtt`, nice 19, one at a time, filled at startup and after scans, open video jumps the queue; `failed` marker stops retries; `PREVIEWS=false`. Scan tests set PREVIEWS=false (fake mp4s raced temp-dir cleanup). Hover popup checked in headless Chrome (25% and 75% on the seek bar, distinct frames and timestamps).
+- [ ] Not checked: native browser fullscreen on a real display (headless Chrome denies `requestFullscreen`; tested with Plyr's fullscreen layout class and confirmed the portal mounts inside `.plyr`, which Plyr takes fullscreen on desktop/Android, not iOS native AVPlayer); generation time on the NAS (~5-7s per 6 min 1080p VP9 on the Mac). Previews appear on the second visit (no polling). One unexplained test failure seen once right after the fix, then 6 clean runs.
+
 ## In progress on the NAS (user's side)
 
 - [ ] Push `missing-info-stats` and `chapters-watched-installable-gone`, merge into main, deploy on the NAS (`git pull && docker compose up -d --build`).
@@ -36,8 +41,7 @@ Session A: done 2026-12-21 (see Now). Session B is next; start with the History 
 
 Session B
 - [ ] History page: watched videos newest first, search, remove. Needs watched state.
-- [ ] SponsorBlock: skip segments in the player, off switch. Use the hash-prefix API so full video IDs aren't sent.
-- [ ] Seek-bar previews: ffmpeg sprite sheets in the background, low priority (i3 NAS), off switch.
+- [x] SponsorBlock and seek-bar previews (see Now).
 
 Later
 

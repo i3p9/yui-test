@@ -392,6 +392,7 @@ export const searchTranscripts = (query: string, page = 1) =>
 
 export const getSubtitleUrl = (id: number) => withToken(`/api/stream/subtitles/${id}`);
 export const getTranscriptCaptionsUrl = (videoId: string) => withToken(`/api/stream/transcript/${videoId}`);
+export const getPreviewsUrl = (videoId: string) => withToken(`/api/previews/${videoId}/thumbs.vtt`);
 
 export interface TranscriptStatus {
 	videos: number;
@@ -476,3 +477,7 @@ export type Comment = {
 	pinned: boolean; hearted: boolean; byUploader: boolean; verified: boolean; replies: Comment[];
 };
 export const getComments = (videoId: string) => fetchAPI<{ comments: Comment[] }>(`/videos/${videoId}/comments`);
+
+// SponsorBlock segments to skip (empty when SPONSORBLOCK=false or unreachable)
+export type Segment = { start: number; end: number; category: string };
+export const getSegments = (videoId: string) => fetchAPI<{ segments: Segment[] }>(`/videos/${videoId}/segments`);

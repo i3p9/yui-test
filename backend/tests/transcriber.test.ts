@@ -1,3 +1,4 @@
+process.env.PREVIEWS = 'false'; // scans would queue ffmpeg on the fake videos
 import { useDataDir } from '../src/lib/paths.js';
 // Whisper transcription, with a stand-in for whisper-cli so no model or heavy work is needed.
 import assert from 'node:assert/strict';

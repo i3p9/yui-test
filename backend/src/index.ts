@@ -23,6 +23,8 @@ import metadataRoutes from "./routes/metadata.js";
 import dangerRoutes from "./routes/danger.js";
 import searchRoutes from "./routes/search.js";
 import transcriptRoutes from "./routes/transcripts.js";
+import previewRoutes from "./routes/previews.js";
+import { previewQueue } from "./services/previews.js";
 import { captionFetcher } from "./services/caption-fetcher.js";
 import { commentFetcher } from "./services/comment-fetcher.js";
 import { transcriber } from "./services/transcriber.js";
@@ -77,6 +79,7 @@ await fastify.register(dangerRoutes, { prefix: "/api/danger" });
 await fastify.register(searchRoutes, { prefix: "/api/search" });
 await fastify.register(transcriptRoutes, { prefix: "/api/transcripts" });
 await fastify.register(cookieRoutes, { prefix: "/api/cookies" });
+await fastify.register(previewRoutes, { prefix: "/api/previews" });
 
 // The downloader is optional and isolated: disabled or failing, everything else keeps working.
 if (downloadsEnabled()) {
@@ -157,6 +160,7 @@ fastify.addHook("onClose", async () => {
 	await scanScheduler.stop();
 	captionFetcher.stop();
 	commentFetcher.stop();
+	previewQueue.stop();
 	transcriber.stop();
 	try { await downloadService.stop(); } catch (error) { fastify.log.error(error, "Downloader did not stop cleanly"); }
 });
@@ -189,6 +193,7 @@ const start = async () => {
 		void indexTranscripts()
 			.then((n) => n && console.log(`Indexed ${n} transcripts`))
 			.catch((error) => fastify.log.error(error, "Transcript indexing failed"));
+		void previewQueue.fill().catch((error) => fastify.log.error(error, "Preview queue failed"));
 
 		const port = Number(process.env.PORT) || 3001;
 		await fastify.listen({

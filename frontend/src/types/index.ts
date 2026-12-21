@@ -164,6 +164,7 @@ export interface VideoDetails extends Video {
 	firstSeenAt: string;
 	transcript?: { source: string; language: string | null } | null;
 	chapters?: Array<{ start: number; title: string }>;
+	previews?: boolean;
 	subtitles: Array<{
 		id: number;
 		videoId: string;

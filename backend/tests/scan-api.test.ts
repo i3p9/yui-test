@@ -1,3 +1,4 @@
+process.env.PREVIEWS = 'false'; // scans would queue ffmpeg on the fake videos
 import { useDataDir } from "../src/lib/paths.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";

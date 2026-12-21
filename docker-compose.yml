@@ -27,6 +27,10 @@ services:
       # Optional: turn the downloader off entirely (worker, schedule, and /api/downloads).
       # Browsing, scanning, search, and playback are unaffected either way.
       # - DOWNLOADS_ENABLED=false
+      # Optional: stop skipping sponsor segments (looked up on SponsorBlock by a hash prefix of the video ID)
+      # - SPONSORBLOCK=false
+      # Optional: stop making seek-bar preview thumbnails (ffmpeg, low priority, in the background)
+      # - PREVIEWS=false
       # Optional: Increase Node.js memory if scanning large libraries
       # - NODE_OPTIONS=--max-old-space-size=4096
 
