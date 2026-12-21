@@ -289,6 +289,9 @@ export const clearWatchProgress = (videoId: string) =>
 	fetchAPI<{ success: boolean }>(`/progress/${videoId}`, { method: "DELETE" });
 
 /** Percent watched, for those of the given videos that have been started. */
+export const getHistory = (params: { page: number; limit: number; q?: string }) =>
+	fetchAPI<PaginatedVideos>(`/progress/history?${new URLSearchParams({ page: String(params.page), limit: String(params.limit), q: params.q ?? "" })}`);
+
 export const getProgressFor = (videoIds: string[]) =>
 	fetchAPI<{ progress: Record<string, number> }>(`/progress/batch?ids=${videoIds.join(",")}`);
 

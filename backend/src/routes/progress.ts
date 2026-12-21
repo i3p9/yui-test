@@ -91,6 +91,28 @@ const progressRoutes: FastifyPluginAsync = async (fastify) => {
     return { success: true, progress };
   });
 
+  // GET /api/progress/history?page=1&limit=40&q= - Every watched or started video, last watched first
+  fastify.get('/history', async (request) => {
+    const query = request.query as { page?: string; limit?: string; q?: string };
+    const page = Math.max(Number(query.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(query.limit) || 40, 1), 100);
+    const q = query.q?.trim();
+    const where = {
+      video: { missingOnDisk: false, ...(q ? { OR: [{ title: { contains: q } }, { uploader: { contains: q } }] } : {}) },
+    };
+    const [rows, total] = await Promise.all([
+      prisma.watchProgress.findMany({
+        where, orderBy: { lastWatchedAt: 'desc' }, skip: (page - 1) * limit, take: limit,
+        select: { video: { select: {
+          videoId: true, title: true, uploader: true, uploaderId: true, uploadDate: true,
+          durationSeconds: true, thumbnailPath: true, hasThumbnails: true, thumbnailSource: true,
+        } } },
+      }),
+      prisma.watchProgress.count({ where }),
+    ]);
+    return { videos: rows.map((r) => r.video), pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
+  });
+
   // POST /api/progress/:videoId/watched - Mark watched (DELETE /:videoId marks it unwatched)
   fastify.post('/:videoId/watched', async (request, reply) => {
     const { videoId } = request.params as { videoId: string };

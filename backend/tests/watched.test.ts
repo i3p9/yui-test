@@ -48,7 +48,14 @@ test('marking watched fills the bar, unwatched clears it, and hideWatched filter
     assert.equal(hidden.pagination.pages, 2);
     assert.equal((await app.inject('/api/library/channels/UCchan/videos')).json().pagination.total, 3);
 
+    // History: watched and started videos, last watched first, searchable.
+    const history = (await app.inject('/api/progress/history')).json();
+    assert.deepEqual(history.videos.map((v: any) => v.videoId), ['vid00000002', 'vid00000001']);
+    assert.equal(history.pagination.total, 2);
+    assert.deepEqual((await app.inject('/api/progress/history?q=00002')).json().videos.map((v: any) => v.videoId), ['vid00000002']);
+
     assert.equal((await app.inject({ method: 'DELETE', url: '/api/progress/vid00000001' })).statusCode, 200);
+    assert.equal((await app.inject('/api/progress/history')).json().pagination.total, 1);
     assert.equal(await prisma.watchProgress.count({ where: { videoId: 'vid00000001' } }), 0);
     assert.equal((await app.inject('/api/library/channels/UCchan/videos?hideWatched=1')).json().pagination.total, 3);
   } finally {

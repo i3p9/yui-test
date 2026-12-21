@@ -36,6 +36,11 @@ function OnlyHereIcon({ className, filled }: IconProps) {
 		<rect x="3" y="4" width="18" height="5" fill={filled ? 'currentColor' : 'none'} /><path d="M5 9v11h14V9M10 13h4" />
 	</svg>;
 }
+function HistoryIcon({ className, filled }: IconProps) {
+	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={filled ? 2.6 : 1.8}>
+		<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2" />
+	</svg>;
+}
 function ManageIcon({ className, filled }: IconProps) {
 	return <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={filled ? 2.6 : 1.8}>
 		<path d="M4 7h9m4 0h3M4 17h3m4 0h9" /><circle cx="15" cy="7" r="2" fill={filled ? 'currentColor' : 'none'} /><circle cx="9" cy="17" r="2" fill={filled ? 'currentColor' : 'none'} />
@@ -52,6 +57,7 @@ const NAV_ITEMS = [
 	{ to: "/channels",  label: "Channels",  Icon: ChannelsIcon,  exact: false },
 	{ to: "/liked",     label: "Liked",     Icon: LikedIcon,     exact: false },
 	{ to: "/only-on-yui", label: "Only on yui", Icon: OnlyHereIcon, exact: false },
+	{ to: "/history",   label: "History",   Icon: HistoryIcon,   exact: false },
 ] as const;
 
 // ─── Layout ───────────────────────────────────────────────────────────────────

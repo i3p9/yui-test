@@ -22,9 +22,11 @@ interface VideoCardProps {
   hideChannel?: boolean // e.g. on a channel's own page
   /** Shows the "⋮" menu with Mark as watched / unwatched; gets the new percent. */
   onProgressChange?: (percent: number) => void
+  /** On the History page: the menu offers removal instead. */
+  onRemove?: () => void
 }
 
-export function VideoCard({ video, progress, hideChannel = false, onProgressChange }: VideoCardProps) {
+export function VideoCard({ video, progress, hideChannel = false, onProgressChange, onRemove }: VideoCardProps) {
   // Backend falls back to the original image when no optimized thumbnail exists.
   const thumbnailUrl = video.hasThumbnails || video.thumbnailPath ? getThumbnailUrl(video.videoId, 'small') : null
   const showAvatar = !hideChannel && !!video.uploaderId
@@ -68,12 +70,14 @@ export function VideoCard({ video, progress, hideChannel = false, onProgressChan
             )}
           </div>
         </Link>
-        {onProgressChange && (
+        {(onProgressChange || onRemove) && (
           <Menu label="More actions" className="-mr-2 flex-shrink-0"
             icon={<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>}
-            items={[watched
-              ? { label: 'Mark as unwatched', onSelect: () => { onProgressChange(0); void clearWatchProgress(video.videoId).catch(() => {}) } }
-              : { label: 'Mark as watched', onSelect: () => { onProgressChange(100); void markWatched(video.videoId).catch(() => {}) } }]} />
+            items={[onRemove
+              ? { label: 'Remove from watch history', onSelect: onRemove }
+              : watched
+              ? { label: 'Mark as unwatched', onSelect: () => { onProgressChange?.(0); void clearWatchProgress(video.videoId).catch(() => {}) } }
+              : { label: 'Mark as watched', onSelect: () => { onProgressChange?.(100); void markWatched(video.videoId).catch(() => {}) } }]} />
         )}
       </div>
     </div>

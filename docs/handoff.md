@@ -22,6 +22,8 @@ Branch `sponsorblock-previews` (off `chapters-watched-installable-gone`, not pus
 - [x] SponsorBlock: `GET /api/videos/:id/segments` (services/sponsorblock.ts, sha256 4-char prefix, 3s timeout, 6h memory cache, `SPONSORBLOCK=false`). hooks/useSponsorSkip.tsx skips "sponsor" only, "Skipped sponsor · Undo" pill. Checked in headless Chromium (desktop with controls showing/hidden, fullscreen layout, light theme, mobile 390px/360px; fixed light-theme colours to stay dark over video and tightened mobile bottom offset to `bottom-13 sm:bottom-16`).
 - [x] Seek-bar previews: services/previews.ts + routes/previews.ts, `data/previews/<id>/sprite.jpg` + `thumbs.vtt`, nice 19, one at a time, filled at startup and after scans, open video jumps the queue; `failed` marker stops retries; `PREVIEWS=false`. Scan tests set PREVIEWS=false (fake mp4s raced temp-dir cleanup). Hover popup checked in headless Chrome (25% and 75% on the seek bar, distinct frames and timestamps).
 - [ ] Not checked: native browser fullscreen on a real display (headless Chrome denies `requestFullscreen`; tested with Plyr's fullscreen layout class and confirmed the portal mounts inside `.plyr`, which Plyr takes fullscreen on desktop/Android, not iOS native AVPlayer); generation time on the NAS (~5-7s per 6 min 1080p VP9 on the Mac). Previews appear on the second visit (no polling). One unexplained test failure seen once right after the fix, then 6 clean runs.
+Branch `history-page` (on top of `chapters-watched-installable-gone`, not pushed), Session B:
+- [x] History page `/history` (nav item after Only on yui): `GET /api/progress/history?page&limit&q` lists every watch_progress row (started or finished, not missing on disk), last watched first; q matches title or channel. Card ⋮ → "Remove from watch history" = existing DELETE. Test in watched.test.ts; checked headless at 1280 and 390 wide.
 
 ## In progress on the NAS (user's side)
 
@@ -37,10 +39,10 @@ Branch `sponsorblock-previews` (off `chapters-watched-installable-gone`, not pus
 
 ## Next
 
-Session A: done 2026-12-21 (see Now). Session B is next; start with the History page.
+Session A and the History page: done 2026-12-21 (see Now). Next: SponsorBlock.
 
 Session B
-- [ ] History page: watched videos newest first, search, remove. Needs watched state.
+- [x] History page: watched videos newest first, search, remove. Needs watched state.
 - [x] SponsorBlock and seek-bar previews (see Now).
 
 Later
@@ -50,6 +52,8 @@ Later
 - [ ] Maybe: show the data folder's size in Manage.
 
 ## Notes for the next session
+
+- History: the mobile bottom nav now has 5 items (Home, Channels, Liked, Only on yui, History); fits at 390 wide, not checked narrower. No "clear all history" button.
 
 - Session A loose ends: chapter title only shows in Plyr's tooltip on the exact start second (YouTube-style needs an overlay); no current-chapter highlight; marks are Plyr's faint ticks. "Up next" sidebar and Continue watching row have no watched menu/bars. iOS likely pauses video in the background (no workaround). Not tested on a real phone. The nav now has "Only on yui" (label wraps to two lines on desktop; check mobile bottom nav).
 - Watched/History: marking watched sets `lastWatchedAt` to now; unwatched deletes the row; replaying a watched video recomputes `completed` (>95%) on the next save, so it can turn unwatched again.
