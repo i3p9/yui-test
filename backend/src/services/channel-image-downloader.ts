@@ -21,6 +21,7 @@ import { getPrismaClient } from "../lib/database.js";
 import { loadConfig } from "../lib/config.js";
 import { channelImageState } from "../lib/channel-image-state.js";
 import pLimit from "p-limit";
+import { GONE, LIMITED } from "./caption-fetcher.js";
 
 
 // Default threshold skips channels you only have a stray liked video from.
@@ -41,6 +42,7 @@ export interface ChannelImageStatusSummary {
 	missingEither: number;
 	missingAvatar: number;
 	missingBanner: number;
+	gone: number;
 }
 
 export class ChannelImageDownloader {
@@ -48,7 +50,7 @@ export class ChannelImageDownloader {
 
 	async downloadMissingImages(minVideos = MIN_VIDEO_COUNT): Promise<void> {
 		const channels = await this.prisma.channel.findMany({
-			where: { videoCount: { gte: minVideos } },
+			where: { videoCount: { gte: minVideos }, goneFromYoutube: false },
 			orderBy: [{ videoCount: "desc" }, { name: "asc" }],
 			select: {
 				uploaderId: true,
@@ -103,6 +105,12 @@ export class ChannelImageDownloader {
 						bannersDownloaded++;
 					}
 					if (result.error) {
+						if (GONE.test(result.error) && !LIMITED.test(result.error)) {
+							await this.prisma.channel.update({
+								where: { uploaderId: channel.uploaderId },
+								data: { goneFromYoutube: true },
+							});
+						}
 						failed++;
 						channelImageState.addError(result.error);
 					}
@@ -135,13 +143,15 @@ export class ChannelImageDownloader {
 	async getStatusSummary(minVideos = MIN_VIDEO_COUNT): Promise<ChannelImageStatusSummary> {
 		const eligible = { videoCount: { gte: minVideos } };
 		const count = (where: object) => this.prisma.channel.count({ where: { ...eligible, ...where } });
-		const [eligibleChannels, completeChannels, missingEither, missingAvatar, missingBanner] =
+		const live = { goneFromYoutube: false };
+		const [eligibleChannels, completeChannels, missingEither, missingAvatar, missingBanner, gone] =
 			await Promise.all([
 				count({}),
 				count({ avatarPath: { not: null }, bannerPath: { not: null } }),
-				count({ OR: [{ avatarPath: null }, { bannerPath: null }] }),
-				count({ avatarPath: null }),
-				count({ bannerPath: null }),
+				count({ ...live, OR: [{ avatarPath: null }, { bannerPath: null }] }),
+				count({ ...live, avatarPath: null }),
+				count({ ...live, bannerPath: null }),
+				count({ goneFromYoutube: true }),
 			]);
 
 		return {
@@ -150,6 +160,7 @@ export class ChannelImageDownloader {
 			missingEither,
 			missingAvatar,
 			missingBanner,
+			gone,
 		};
 	}
 

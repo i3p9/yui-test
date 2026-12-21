@@ -5,7 +5,7 @@ import { mkdir, rename, rm, writeFile } from "fs/promises";
 import { join } from "path";
 import { commentsDir } from "../lib/paths.js";
 import { AGE, GONE, LIMITED } from "./caption-fetcher.js";
-import { missingComments } from "./comments.js";
+import { forgetCommentStatus, missingComments } from "./comments.js";
 import { cookieFile } from "./download-storage.js";
 import { runYtDlp, type ProcessResult } from "./yt-dlp-runner.js";
 
@@ -21,7 +21,7 @@ class CommentFetcher {
 		this.state = { running: true, total: 0, done: 0, found: 0 };
 		void this.run(this.stopper.signal)
 			.catch((error) => { this.state.error = error instanceof Error ? error.message : String(error); })
-			.finally(() => { this.state.running = false; this.state.note = undefined; this.stopper = null; });
+			.finally(() => { forgetCommentStatus(); this.state.running = false; this.state.note = undefined; this.stopper = null; });
 		return true;
 	}
 

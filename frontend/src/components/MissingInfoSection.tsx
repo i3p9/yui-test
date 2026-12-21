@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, getTranscriptStatus, importLikedOrder,
-  getMissingCaptionList, getMissingCommentList, getCommentFetchStatus, startCommentFetch, stopCommentFetch, startCaptionFetch, startTranscribing, startChannelImageDownload, startMetadataFetch, stopTranscriptWork, type CommentFetchStatus, type LikedOrderStatus, type TranscriptStatus,
+  getMissingCaptionList, getMissingCommentList, getCommentFetchStatus, getCommentStatus, startCommentFetch, stopCommentFetch, startCaptionFetch, startTranscribing, startChannelImageDownload, startMetadataFetch, stopTranscriptWork, type CommentFetchStatus, type CommentStatus, type LikedOrderStatus, type TranscriptStatus,
 } from '../lib/api'
 import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
 import { Button, Checkbox, Row, Section } from './ui'
 import { saveText } from '../lib/save-text'
 
 const err = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
+// Plain grey stat line: parts with 0 are left out, and nothing is shown when every part is 0.
+const stats = (...parts: [number, string][]) => parts.filter(([n]) => n > 0).map(([n, s]) => `${n.toLocaleString()} ${s}`).join(' · ')
+const line = (text: string) => text ? <span className="block whitespace-normal tabular-nums">{text}</span> : undefined
 // Nothing left to do: say so instead of showing a button that can't be pressed.
 const Complete = () => <span className="text-sm text-zinc-400">Complete</span>
 
@@ -28,14 +31,24 @@ function CommentsRow() {
   const [detail, setDetail] = useState<ReactNode>(undefined)
   const [busy, setBusy] = useState(false)
   const [run, setRun] = useState<CommentFetchStatus | null>(null)
+  const [cs, setCs] = useState<CommentStatus | null>(null)
+  const [csError, setCsError] = useState<string>()
   const running = !!run?.running
+  const checking = !!cs?.checking
+  const known = !!run
 
-  useEffect(() => { getCommentFetchStatus().then(setRun).catch(() => {}) }, [])
+  const loadStats = () => getCommentStatus().then((s) => { setCs(s); setCsError(s.error) }).catch((e) => setCsError(err(e, 'Could not check')))
+  useEffect(() => { getCommentFetchStatus().then(setRun).catch(() => setRun({ running: false, total: 0, done: 0, found: 0 })) }, [])
+  // Once the run status is known and whenever a run stops (the backend recounts after a run).
+  useEffect(() => { if (known && !running) loadStats() }, [known, running])
   useEffect(() => {
-    if (!running) return
-    const timer = setInterval(() => getCommentFetchStatus().then(setRun).catch(() => {}), 2000)
+    if (!running && !checking) return
+    const timer = setInterval(() => {
+      if (running) getCommentFetchStatus().then(setRun).catch(() => {})
+      else loadStats()
+    }, 2000)
     return () => clearInterval(timer)
-  }, [running])
+  }, [running, checking])
 
   const act = async (action: () => Promise<unknown>) => {
     setDetail(undefined)
@@ -46,21 +59,24 @@ function CommentsRow() {
     try {
       const list = await getMissingCommentList()
       if (list.count) saveText('missing-comments.txt', list.content)
-      setDetail(list.count ? `${list.count.toLocaleString()} videos without comments` : 'Every video has comments')
+      setDetail(undefined)
     } catch (e) { setDetail(<span className="text-red-400">{err(e, 'Could not make the list')}</span>) }
     finally { setBusy(false) }
   }
   const status = running ? run.note ?? `${run.done.toLocaleString()} of ${run.total.toLocaleString()} · ${run.found.toLocaleString()} saved`
     : run?.error ? <span className="text-red-400">{run.error}</span>
-    : run?.total ? `${run.found.toLocaleString()} saved last time`
-    : undefined
+    : csError ? <span className="text-red-400">{csError}</span>
+    : !cs ? undefined
+    : checking ? 'Checking…'
+    : line(stats([cs.saved, 'saved'], [cs.none, 'off or gone'], [cs.missing, 'missing']))
   return (
     <Row label="Comments" detail={detail ?? status}>
       {running
         ? <Button onClick={() => act(stopCommentFetch)}>Stop</Button>
+        : cs && !checking && !csError && !cs.missing ? <Complete />
         : <>
-            <Button disabled={busy} onClick={save}>Save list for yt-dlp</Button>
-            <Button disabled={busy} onClick={() => act(startCommentFetch)}>Fetch from YouTube</Button>
+            <Button disabled={busy || checking || (!cs && !csError)} onClick={save}>Save list for yt-dlp</Button>
+            <Button disabled={busy || checking || (!cs && !csError)} onClick={() => act(startCommentFetch)}>Fetch {cs?.missing ? `${cs.missing.toLocaleString()} ` : ''}from YouTube</Button>
           </>}
     </Row>
   )
@@ -68,12 +84,12 @@ function CommentsRow() {
 
 /** Titles, dates and thumbnails fetched from YouTube for videos without an .info.json. */
 function VideoDetailsRow() {
-  const [stats, setStats] = useState<MetadataStats | null>(null)
+  const [counts, setCounts] = useState<MetadataStats | null>(null)
   const [run, setRun] = useState<MetadataFetchStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const running = !!run?.isRunning
 
-  const load = () => getMetadataStats().then(setStats).catch((e) => setError(err(e, 'Could not load')))
+  const load = () => getMetadataStats().then(setCounts).catch((e) => setError(err(e, 'Could not load')))
   useEffect(() => { load(); getMetadataFetchStatus().then(setRun).catch(() => {}) }, [])
   useEffect(() => {
     if (!running) return
@@ -81,21 +97,22 @@ function VideoDetailsRow() {
     return () => clearInterval(timer)
   }, [running])
 
-  const missing = stats?.toFetch ?? 0
+  const missing = counts?.toFetch ?? 0
   const start = async () => {
     setError(null)
     try {
       // Next to the video when the library allows it, so the details travel with the file.
-      await startMetadataFetch(undefined, stats?.canWriteToLibraries ? 'with_video' : 'app_data')
+      await startMetadataFetch(undefined, counts?.canWriteToLibraries ? 'with_video' : 'app_data')
       setRun(await getMetadataFetchStatus())
     } catch (e) { setError(err(e, 'Could not start')) }
   }
 
   return (
     <Row label="Video details" detail={error ? <span className="text-red-400">{error}</span>
-      : running ? `${run.metadataFetched ?? 0} of ${run.metadataTotal ?? 0} fetched${run.metadataFailed ? ` · ${run.metadataFailed} failed` : ''}` : undefined}>
-      {stats && !running && !missing ? <Complete />
-        : <Button onClick={start} disabled={!stats || running}>{running ? 'Fetching…' : `Fetch ${missing.toLocaleString()} from YouTube`}</Button>}
+      : running ? `${run.metadataFetched ?? 0} of ${run.metadataTotal ?? 0} fetched${run.metadataFailed ? ` · ${run.metadataFailed} failed` : ''}`
+      : counts ? line(stats([counts.toFetch, 'missing'], [counts.gone, 'gone from YouTube'])) : undefined}>
+      {counts && !running && !missing ? <Complete />
+        : <Button onClick={start} disabled={!counts || running}>{running ? 'Fetching…' : `Fetch ${missing.toLocaleString()} from YouTube`}</Button>}
     </Row>
   )
 }
@@ -107,7 +124,8 @@ function TranscriptsRow() {
   const running = !!status?.fetch.running || !!status?.whisper.state.running
 
   const load = () => getTranscriptStatus().then(setStatus).catch((e) => setError(err(e, 'Could not load')))
-  useEffect(() => { load() }, [])
+  // On load and once more when a run stops, so the numbers and buttons update.
+  useEffect(() => { load() }, [running])
   useEffect(() => {
     if (!running) return
     const timer = setInterval(load, 2000)
@@ -123,13 +141,13 @@ function TranscriptsRow() {
   const ws = w?.state
   const detail = (error && !ws?.running) || f?.error ? <span className="text-red-400">{error || f?.error}</span>
     : f?.running ? f.note ?? `${f!.done.toLocaleString()} of ${f!.total.toLocaleString()} · ${f!.found.toLocaleString()} found`
-    : status && status.withText > 0 ? `${status.withText.toLocaleString()} searchable` : undefined
+    : status ? line(stats([status.withText, 'searchable'], [status.none, 'none on YouTube'], [status.untried, 'not tried'])) : undefined
 
   const whisperDetail = error && ws?.running ? <span className="text-red-400">{error}</span>
     : ws?.error ? <span className="text-red-400">{ws.error}</span>
     : ws?.phase === 'model' ? `Downloading the speech model · ${ws.modelPercent ?? 0}%`
     : ws?.running ? `${ws.done.toLocaleString()} of ${ws.total.toLocaleString()}${ws.secondsLeft ? ` · about ${formatHours(ws.secondsLeft)} left` : ''}`
-    : w && !w.modelReady ? `Runs on this server. Downloads a ${w.modelMB} MB model first.`
+    : w ? line([stats([w.waiting, 'videos without any text']), !w.modelReady && w.waiting > 0 ? `Runs on this server. Downloads a ${w.modelMB} MB model first.` : ''].filter(Boolean).join(' · '))
     : undefined
 
   return (
@@ -142,7 +160,7 @@ function TranscriptsRow() {
             <Button disabled={!status} onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))}>
               Save list for yt-dlp
             </Button>
-            <Button onClick={() => act(startCaptionFetch)} disabled={!status || running}>Fetch {status?.untried.toLocaleString()} from YouTube</Button>
+            <Button onClick={() => act(startCaptionFetch)} disabled={!status || running}>Fetch {status?.untried.toLocaleString() ?? ''} from YouTube</Button>
           </>}
     </Row>
     {w?.available && (
@@ -182,7 +200,7 @@ function ChannelArtRow() {
   return (
     <Row label="Channel avatars and banners" detail={error ? <span className="text-red-400">{error}</span>
       : running ? `${status.processed} of ${status.totalEligible}${status.currentChannel ? ` · ${status.currentChannel}` : ''}`
-      : <Checkbox className="mt-1.5 text-xs! text-zinc-400!" label="Include channels with under 5 videos" checked={all} onChange={(e) => setAll(e.target.checked)} />}>
+      : <>{status && line([status.eligibleChannels > 0 ? `${status.completeChannels.toLocaleString()} of ${status.eligibleChannels.toLocaleString()}` : '', stats([status.missingEither, 'missing'], [status.gone, 'gone'])].filter(Boolean).join(' · '))}<Checkbox className="mt-1.5 text-xs! text-zinc-400!" label="Include channels with under 5 videos" checked={all} onChange={(e) => setAll(e.target.checked)} /></>}>
       {status && !running && !status.missingEither ? <Complete />
         : <Button onClick={start} disabled={!status || running}>{running ? 'Downloading…' : `Get ${status?.missingEither.toLocaleString() ?? ''} from YouTube`}</Button>}
     </Row>

@@ -30,9 +30,12 @@ export async function fetchAPI<T>(
 	options?: RequestInit
 ): Promise<T> {
 	const token = getToken();
-	const hasBody = options?.body !== undefined && options?.body !== null;
+	// Some reverse proxies add body headers to an empty POST, which Fastify rejects with 415
+	const method = (options?.method ?? "GET").toUpperCase();
+	const body = options?.body ?? (method === "GET" || method === "HEAD" ? undefined : "{}");
+	const hasBody = body !== undefined && body !== null;
 	const isFormData =
-		typeof FormData !== "undefined" && options?.body instanceof FormData;
+		typeof FormData !== "undefined" && body instanceof FormData;
 	const headers: HeadersInit = {
 		...(hasBody && !isFormData
 			? { "Content-Type": "application/json" }
@@ -44,6 +47,7 @@ export async function fetchAPI<T>(
 	const response = await fetch(`${API_BASE}${endpoint}`, {
 		headers,
 		...options,
+		body,
 	}).catch(() => {
 		throw new Error("Can't reach the yui server. Check that it's running.");
 	});
@@ -406,6 +410,8 @@ export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcri
 export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
 export const getMissingCommentList = () => fetchAPI<{ count: number; content: string }>("/videos/comments/missing");
 export interface CommentFetchStatus { running: boolean; total: number; done: number; found: number; note?: string; error?: string }
+export interface CommentStatus { videos: number; saved: number; none: number; missing: number; checking: boolean; error?: string }
+export const getCommentStatus = () => fetchAPI<CommentStatus>("/videos/comments/status");
 export const getCommentFetchStatus = () => fetchAPI<CommentFetchStatus>("/videos/comments/fetch");
 export const startCommentFetch = () => fetchAPI<{ started: boolean }>("/videos/comments/fetch", { method: "POST" });
 export const stopCommentFetch = () => fetchAPI<{ stopping: boolean }>("/videos/comments/stop", { method: "POST" });

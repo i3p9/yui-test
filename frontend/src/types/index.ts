@@ -145,6 +145,7 @@ export interface ChannelImageStatus {
 	missingEither: number;
 	missingAvatar: number;
 	missingBanner: number;
+	gone: number;
 }
 
 export interface VideoDetails extends Video {
@@ -196,6 +197,8 @@ export interface MetadataStats {
 	generatedThumbnailsCount: number;
 	/** Videos the details fetch would work on, each counted once. */
 	toFetch: number;
+	/** On-disk videos YouTube no longer has. */
+	gone: number;
 	libraryPermissions: Array<{
 		path: string;
 		name: string;

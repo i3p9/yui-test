@@ -46,6 +46,7 @@ model Video {
 
   // Metadata tracking
   hasCompleteMetadata    Boolean     @default(false) @map("has_complete_metadata") // Do we have all the info?
+  goneFromYoutube        Boolean     @default(false) @map("gone_from_youtube") // YouTube no longer has it; not asked for again
   metadataSource         String      @map("metadata_source") // 'info_json' | 'filename' | 'database'
 
   // Change detection (for incremental scans)
@@ -114,6 +115,7 @@ model Channel {
   videoCount        Int         @default(0) @map("video_count") // How many videos we have
   lastUploadDate    String?     @map("last_upload_date") // Most recent video upload date
   lastScannedAt     String      @map("last_scanned_at") // Last time we updated this
+  goneFromYoutube   Boolean     @default(false) @map("gone_from_youtube") // YouTube no longer has it; not asked for again
 
   @@map("channel")
 }

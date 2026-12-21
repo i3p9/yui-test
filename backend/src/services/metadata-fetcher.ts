@@ -9,6 +9,15 @@ import { join, basename, dirname } from "path";
 import { existsSync } from "fs";
 import pLimit from "p-limit";
 import type { InfoJson } from "../types/index.js";
+import type { Prisma } from "@prisma/client";
+import { getPrismaClient } from "../lib/database.js";
+import { GONE, LIMITED } from "./caption-fetcher.js";
+
+// What the details fetch works on. Videos YouTube no longer has are left out.
+export const detailsToFetch: Prisma.VideoWhereInput = {
+	goneFromYoutube: false,
+	OR: [{ hasCompleteMetadata: false, missingOnDisk: false }, { thumbnailSource: { not: "original" } }],
+};
 
 
 
@@ -153,6 +162,10 @@ export class MetadataFetcher {
 				`Failed to fetch metadata for ${videoId}:`,
 				error
 			);
+			const message = error instanceof Error ? error.message : "";
+			if (GONE.test(message) && !LIMITED.test(message)) {
+				await getPrismaClient().video.update({ where: { videoId }, data: { goneFromYoutube: true } }).catch(() => {});
+			}
 			return null;
 		}
 	}

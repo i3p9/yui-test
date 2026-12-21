@@ -1,7 +1,7 @@
 // Comments saved by yt-dlp --write-comments, read when the video is watched. Nothing is stored:
 // the file is the record, as it was when yt-dlp saved it. Either the info.json beside the video,
 // or data/comments/<id>.json (just the comments, fetched later: --print-to-file "%(comments)j").
-import { readdir, readFile } from "fs/promises";
+import { readdir, readFile, stat } from "fs/promises";
 import { extname, join } from "path";
 import { getPrismaClient } from "../lib/database.js";
 import { commentsDir } from "../lib/paths.js";
@@ -81,3 +81,42 @@ export async function missingComments(): Promise<string[]> {
 	const order = new Map(videos.map((v, i) => [v.videoId, i]));
 	return missing.sort((a, b) => order.get(a)! - order.get(b)!);
 }
+
+export interface CommentStatus { videos: number; saved: number; none: number; missing: number; checking: boolean; error?: string }
+interface Counts { videos: number; none: number; missing: number }
+
+// Counted once in memory: missingComments() reads every info.json. Cleared when a scan or a fetch ends.
+let cached: Counts | null = null;
+let running: Promise<void> | null = null;
+let stale = false; // forgotten while a check was running: its result is thrown away
+let failed: string | null = null; // kept until the next forget so a broken check isn't retried every poll
+
+async function count(): Promise<Counts> {
+	const videos = await getPrismaClient().video.findMany({ where: { missingOnDisk: false }, select: { videoId: true } });
+	const onDisk = new Set(videos.map((v) => v.videoId));
+	let none = 0;
+	for (const f of await readdir(commentsDir()).catch(() => [] as string[])) {
+		if (!f.endsWith(".json") || !onDisk.has(f.slice(0, -5))) continue;
+		const path = join(commentsDir(), f);
+		if ((await stat(path).catch(() => null))?.size! >= 16) continue; // only a "null" marker is this small
+		if ((await readFile(path, "utf-8").catch(() => "")).trim() === "null") none++;
+	}
+	return { videos: onDisk.size, none, missing: (await missingComments()).length };
+}
+
+/** Starts the check if needed and answers at once; `checking` is true until it has finished. */
+export async function commentStatus(): Promise<CommentStatus> {
+	if (!cached && !running && !failed) {
+		const run: Promise<void> = count().then(
+			(c) => { if (!stale) cached = c; },
+			(e) => { console.error("Comment check failed:", e); if (!stale) failed = e instanceof Error ? e.message : String(e); },
+		).finally(() => { running = null; stale = false; });
+		running = run;
+	}
+	const c = cached ?? { videos: 0, none: 0, missing: 0 };
+	const videos = cached ? c.videos : (await getPrismaClient().video.count({ where: { missingOnDisk: false } }));
+	return { videos, saved: Math.max(0, videos - c.none - c.missing), none: c.none, missing: c.missing, checking: !cached && !failed, ...(failed ? { error: failed } : {}) };
+}
+
+/** Drops the numbers and any failure; a check still running is ignored when it ends, and the next call starts one fresh (never two at once). */
+export function forgetCommentStatus(): void { cached = null; failed = null; stale = !!running; }

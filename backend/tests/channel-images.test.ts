@@ -45,3 +45,29 @@ test('channel images download two at a time and are stored per channel', async (
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('gone channels are flagged, skipped and counted; rate limits do not flag', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'yui-channel-gone-test-'));
+  useDataDir(dir);
+  process.env.YTDLP_PATH = resolve('tests/fixtures/fake-channel-yt-dlp.mjs');
+  process.env.FAKE_CHANNEL_LOG = join(dir, 'runs.log');
+  clearConfigCache();
+  try {
+    execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
+    await new MigrationService().runMigrations();
+    const prisma = getPrismaClient();
+    for (const id of ['UCgone', 'UClimited']) await prisma.channel.create({ data: { uploaderId: id, name: id, videoCount: 5, lastScannedAt: new Date().toISOString() } });
+    const downloader = new ChannelImageDownloader();
+    await downloader.downloadMissingImages();
+    const s = await downloader.getStatusSummary();
+    assert.equal(s.gone, 1);
+    assert.equal(s.missingEither, 1);
+    assert.equal(s.missingAvatar, 1);
+    assert.equal(s.missingBanner, 1);
+    assert.equal((await prisma.channel.findUnique({ where: { uploaderId: 'UClimited' } }))!.goneFromYoutube, false);
+    assert.equal((await prisma.channel.findUnique({ where: { uploaderId: 'UCgone' } }))!.goneFromYoutube, true);
+  } finally {
+    await disconnectDatabase();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

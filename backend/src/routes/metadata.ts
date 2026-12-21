@@ -9,6 +9,7 @@ import { FastifyPluginAsync } from "fastify";
 import {
 	MetadataFetcher,
 	type MetadataFetchJob,
+	detailsToFetch,
 } from "../services/metadata-fetcher.js";
 import {
 	ThumbnailGenerator,
@@ -66,8 +67,9 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 
 		// Videos the Fetch button would work on (the same set as POST /fetch), each counted once.
 		const toFetch = await prisma.video.count({
-			where: { OR: [{ hasCompleteMetadata: false, missingOnDisk: false }, { thumbnailSource: { not: "original" } }] },
+			where: detailsToFetch,
 		});
+		const gone = await prisma.video.count({ where: { goneFromYoutube: true, missingOnDisk: false } });
 
 		// Check write permissions for each library
 		const libraryPermissions: Array<{
@@ -103,6 +105,7 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			fromFilename,
 			generatedThumbnailsCount,
 			toFetch,
+			gone,
 			libraryPermissions,
 			canWriteToLibraries,
 		};
@@ -155,19 +158,7 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			} else {
 				// Fetch all videos with incomplete metadata
 				videosToFetch = await prisma.video.findMany({
-					where: {
-						OR: [
-							{
-								hasCompleteMetadata: false,
-								missingOnDisk: false,
-							},
-							{
-								thumbnailSource: {
-									not: "original",
-								},
-							},
-						],
-					},
+					where: detailsToFetch,
 					select: {
 						videoId: true,
 						videoPath: true,

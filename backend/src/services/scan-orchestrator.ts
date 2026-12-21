@@ -15,6 +15,7 @@ import {
 	type MetadataFetchJob,
 } from "./metadata-fetcher.js";
 import { loadConfig } from "../lib/config.js";
+import { forgetCommentStatus } from "./comments.js";
 import { scanState } from "../lib/scan-state.js";
 import type { ScanResult } from "../types/index.js";
 import type { ThumbnailJob } from "./thumbnail-generator.js";
@@ -204,6 +205,7 @@ export class ScanOrchestrator {
 
 			await this.db.completeScanLog(scanId, stats);
 
+			forgetCommentStatus();
 			scanState.complete();
 
 			const duration = Date.now() - startTime;
@@ -215,6 +217,7 @@ export class ScanOrchestrator {
 			};
 		} catch (error) {
 			await this.db.failScanLog(scanId, String(error));
+			forgetCommentStatus();
 			scanState.complete();
 
 			throw error;

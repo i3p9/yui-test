@@ -10,7 +10,8 @@ import { MigrationService } from '../src/services/migration-service.js';
 import { ScanOrchestrator } from '../src/services/scan-orchestrator.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { missingComments, readComments, threadComments } from '../src/services/comments.js';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { commentStatus, forgetCommentStatus, missingComments, readComments, threadComments } from '../src/services/comments.js';
 import { commentFetcher } from '../src/services/comment-fetcher.js';
 
 // The shape yt-dlp writes: one flat list, replies pointing at their parent. A reply to a reply
@@ -63,6 +64,29 @@ test('comments come from beside the video or data/comments, and the rest are lis
     assert.deepEqual(await readComments(await video('ccccccccccc')), []);
     assert.deepEqual(await readComments(await video('ddddddddddd')), []);
     assert.deepEqual(await missingComments(), ['fffffffffff', 'eeeeeeeeeee', 'ccccccccccc']);
+
+    // The stats: one shared in-memory check that never blocks the caller.
+    const waitFor = async (done: () => Promise<boolean>) => {
+      for (let i = 0; i < 100; i++) { if (await done()) return; await sleep(20); }
+      assert.fail('timed out');
+    };
+    forgetCommentStatus();
+    assert.equal((await commentStatus()).checking, true);
+    assert.equal((await commentStatus()).checking, true);
+    await waitFor(async () => !(await commentStatus()).checking);
+    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 1, missing: 3, checking: false });
+    await writeFile(join(dir, 'comments', 'ccccccccccc.json'), 'null\n');
+    forgetCommentStatus();
+    await waitFor(async () => !(await commentStatus()).checking);
+    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 2, missing: 2, checking: false });
+    // Forgetting while a check runs: the old result is dropped and the numbers end up fresh.
+    forgetCommentStatus();
+    assert.equal((await commentStatus()).checking, true);
+    await rm(join(dir, 'comments', 'ccccccccccc.json'));
+    forgetCommentStatus();
+    await waitFor(async () => !(await commentStatus()).checking);
+    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 1, missing: 3, checking: false });
+    forgetCommentStatus();
 
     // Fetching them, with a stand-in for yt-dlp that writes where --print-to-file says.
     const fake = join(dir, 'yt-dlp');

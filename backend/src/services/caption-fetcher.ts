@@ -18,7 +18,7 @@ import { runYtDlp, type ProcessResult } from "./yt-dlp-runner.js";
 
 // Captions will never come for these; record that so they aren't asked for again.
 export const GONE =
-	/video unavailable|private video|has been removed|members-only|account .* terminated|not available in your country|no longer available/i;
+	/video unavailable|private video|has been removed|members-only|account .* terminated|not available in your country|no longer available|this channel does not exist/i;
 // Uploaded captions first, then YouTube's own speech captions (en-orig). "en" is uploaded or
 // a translation of the auto captions; YouTube has refused translations since Dec 2026.
 const CAPTION_LANGS = ["en-orig", "en-US", "en-GB", "en"];
