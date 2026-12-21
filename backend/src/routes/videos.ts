@@ -8,6 +8,8 @@ import { getPrismaClient } from '../lib/database.js';
 import { commentStatus, missingComments, readComments } from '../services/comments.js';
 import { commentFetcher } from '../services/comment-fetcher.js';
 import { readChapters } from '../services/chapters.js';
+import { getSegments } from '../services/sponsorblock.js';
+import { hasPreviews, previewQueue } from '../services/previews.js';
 
 const videoRoutes: FastifyPluginAsync = async (fastify) => {
   const prisma = getPrismaClient();
@@ -92,9 +94,12 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.code(404).send({ error: 'Video not found' });
     }
 
+    const previews = hasPreviews(id);
+    if (!previews) previewQueue.bump(video);
     // Convert BigInt to Number for JSON serialization
     return {
       ...video,
+      previews,
       likedOrder: (await prisma.likedVideo.findUnique({ where: { videoId: id } }))?.likedOrder ?? null,
       filesizeBytes: video.filesizeBytes ? Number(video.filesizeBytes) : null,
       chapters: await readChapters(video),
@@ -123,6 +128,12 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
     const video = await prisma.video.findUnique({ where: { videoId: id }, select: { videoId: true, videoPath: true, infoJsonPath: true } });
     if (!video) return reply.code(404).send({ error: 'Video not found' });
     return { comments: await readComments(video) };
+  });
+
+  // GET /api/videos/:id/segments - SponsorBlock segments to skip (empty when off or unreachable)
+  fastify.get('/:id/segments', async (request) => {
+    const { id } = request.params as { id: string };
+    return { segments: await getSegments(id) };
   });
 
   // GET /api/videos/stats/summary - Get overall statistics

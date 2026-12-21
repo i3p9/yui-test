@@ -1,3 +1,4 @@
+process.env.PREVIEWS = 'false'; // scans would queue ffmpeg on the fake videos
 import { useDataDir } from '../src/lib/paths.js';
 // Fetching YouTube captions, with a stand-in for yt-dlp so no network is needed.
 import assert from 'node:assert/strict';

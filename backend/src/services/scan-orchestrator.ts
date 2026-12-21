@@ -20,6 +20,7 @@ import { scanState } from "../lib/scan-state.js";
 import type { ScanResult } from "../types/index.js";
 import type { ThumbnailJob } from "./thumbnail-generator.js";
 import { join } from "path";
+import { previewQueue } from "./previews.js";
 
 export class ScanOrchestrator {
 	private scanner = new Scanner();
@@ -207,6 +208,7 @@ export class ScanOrchestrator {
 
 			forgetCommentStatus();
 			scanState.complete();
+			void previewQueue.fill().catch((error) => console.error("Preview queue failed:", error));
 
 			const duration = Date.now() - startTime;
 			console.log(`\nScan complete! ${(duration / 1000).toFixed(1)}s — ${stats.videosScanned} scanned, ${stats.videosAdded} added, ${stats.videosUpdated} updated, ${stats.videosRemoved} removed, ${stats.errors.length} errors`);

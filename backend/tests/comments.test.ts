@@ -1,3 +1,4 @@
+process.env.PREVIEWS = 'false'; // scans would queue ffmpeg on the fake videos
 // Comments from yt-dlp's info.json, threaded the way YouTube shows them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

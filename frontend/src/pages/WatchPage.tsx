@@ -15,11 +15,13 @@ import {
 	updateWatchProgress,
 	getWatchProgress,
 	getThumbnailUrl,
+	getPreviewsUrl,
 } from "../lib/api";
 import { EmptyState, Button, buttonClass } from "../components/ui";
 import type { VideoDetails } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useMediaSession } from "../hooks/useMediaSession";
+import { useSponsorSkip } from "../hooks/useSponsorSkip";
 import { ChannelAvatar } from "../components/ChannelCard";
 import { WatchedMenu } from "../components/WatchedMenu";
 import { formatDuration, formatFullDate, formatUploadDate } from "../utils/format";
@@ -210,7 +212,11 @@ export function WatchPage() {
 		};
 	}, [loadedId, videoPath, subtitles, transcript]);
 	const chapters = video?.chapters;
-	const options = useMemo(() => withChapterMarks(PLYR_OPTIONS, chapters), [chapters]);
+	const previews = video?.previews ? video.videoId : undefined;
+	const options = useMemo(() => ({
+		...withChapterMarks(PLYR_OPTIONS, chapters),
+		...(previews && { previewThumbnails: { enabled: true, src: getPreviewsUrl(previews) } }),
+	}), [chapters, previews]);
 
 	// Plyr swaps in its own <video> element when it loads a source, so React's
 	// media props never fire. Media events don't bubble, but they do pass through
@@ -233,6 +239,7 @@ export function WatchPage() {
 		return () => listeners.forEach(([type, fn]) => box.removeEventListener(type, fn, true));
 	}, [loading]);
 
+	const sponsorNotice = useSponsorSkip(loadedId, playerBox);
 	useDocumentTitle(video?.title);
 	const navigate = useNavigate();
 	useMediaSession(playerBox, {
@@ -280,6 +287,7 @@ export function WatchPage() {
 						) : (
 							<div className={`w-full h-full ${pulse}`} />
 						)}
+						{sponsorNotice}
 					</div>
 
 					<div className='px-4 md:px-0 pt-3 pb-8'>

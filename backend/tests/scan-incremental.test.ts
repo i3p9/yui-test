@@ -1,3 +1,4 @@
+process.env.PREVIEWS = 'false'; // scans would queue ffmpeg on the fake videos
 import { useDataDir } from '../src/lib/paths.js';
 // Incremental scans skip unchanged files (stat only) but must still pick up real changes.
 import assert from 'node:assert/strict';

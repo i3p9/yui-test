@@ -50,6 +50,8 @@ Updating and backups are in [docs/deployment.md](docs/deployment.md).
 | `AUTH_PASSWORD`     |         | Password for the web UI                             |
 | `DOWNLOADS_ENABLED` | `true`  | `false` hides the Downloads page                    |
 | `DOWNLOAD_COMMENTS` | `true`  | `false` stops saving comments with downloads        |
+| `SPONSORBLOCK`      | `true`  | `false` stops skipping sponsor segments             |
+| `PREVIEWS`          | `true`  | `false` stops making seek-bar preview thumbnails    |
 | `DATA_DIR`          | `/data` | Where yui keeps its config, database and thumbnails |
 
 ## Folder layout
