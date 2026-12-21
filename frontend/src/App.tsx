@@ -5,6 +5,7 @@ import { HomePage } from './pages/HomePage'
 import { ChannelsPage } from './pages/ChannelsPage'
 import { ChannelVideosPage } from './pages/ChannelVideosPage'
 import { LikedVideosPage } from './pages/LikedVideosPage'
+import { OnlyOnYuiPage } from './pages/OnlyOnYuiPage'
 import { WatchPage } from './pages/WatchPage'
 import { DownloadsPage } from './pages/DownloadsPage'
 import { ManagePage } from './pages/ManagePage'
@@ -118,6 +119,7 @@ function App() {
                   <Route path="/channels" element={<ChannelsPage />} />
                   <Route path="/channels/:uploaderId" element={<ChannelVideosPage />} />
                   <Route path="/liked" element={<LikedVideosPage />} />
+                  <Route path="/only-on-yui" element={<OnlyOnYuiPage />} />
                   <Route path="/search" element={<SearchPage />} />
                   <Route path="/watch/:videoId" element={<WatchPage />} />
                   <Route path="/downloads" element={<DownloadsPage />} />

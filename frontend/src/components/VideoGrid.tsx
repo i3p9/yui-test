@@ -26,11 +26,11 @@ function useProgress(videos: VideoCardData[]) {
       .then((r) => setProgress((p) => ({ ...p, ...Object.fromEntries(key.split(',').map((id) => [id, r.progress[id] ?? 0])) })))
       .catch(() => {})
   }, [key])
-  return progress
+  return [progress, setProgress] as const
 }
 
 export function VideoGrid({ videos, hideChannel, loading, empty }: VideoGridProps) {
-  const progress = useProgress(videos)
+  const [progress, setProgress] = useProgress(videos)
   if (loading && videos.length === 0) {
     return <div className={gridClass}>{Array.from({ length: 12 }, (_, i) => <VideoCardSkeleton key={i} />)}</div>
   }
@@ -48,7 +48,8 @@ export function VideoGrid({ videos, hideChannel, loading, empty }: VideoGridProp
   return (
     <div className={gridClass}>
       {videos.map((video) => (
-        <VideoCard key={video.videoId} video={video} progress={progress[video.videoId]} hideChannel={hideChannel} />
+        <VideoCard key={video.videoId} video={video} progress={progress[video.videoId]} hideChannel={hideChannel}
+          onProgressChange={(percent) => setProgress((p) => ({ ...p, [video.videoId]: percent }))} />
       ))}
     </div>
   )

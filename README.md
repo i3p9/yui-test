@@ -13,7 +13,9 @@
 ## Features
 
 - Channels, liked videos and the latest uploads, with thumbnails and channel art
+- Only on yui: the videos YouTube no longer has
 - Resume where you left off
+- Installs as an app (Add to Home Screen / Install), with lock screen and media key controls
 - Search titles, channels and descriptions, and what's said in videos: from your subtitle files, captions fetched from YouTube, or transcribed on your server with Whisper
 - Scans on demand or on a schedule, reading yt-dlp's `.info.json` files
 - Optional downloader for channels, playlists and single videos

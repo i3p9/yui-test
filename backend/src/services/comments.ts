@@ -44,7 +44,7 @@ export function threadComments(raw: unknown): Comment[] {
 }
 
 /** yt-dlp names the info.json after the video. */
-const besideVideo = (videoPath: string) => videoPath.slice(0, -extname(videoPath).length || undefined) + ".info.json";
+export const besideVideo = (videoPath: string) => videoPath.slice(0, -extname(videoPath).length || undefined) + ".info.json";
 
 /** The first of: the info.json beside the video, data/comments/<id>.json, an info.json yui fetched. */
 export async function readComments(video: { videoId: string; videoPath: string | null; infoJsonPath?: string | null }): Promise<Comment[]> {

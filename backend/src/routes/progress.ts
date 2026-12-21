@@ -91,6 +91,16 @@ const progressRoutes: FastifyPluginAsync = async (fastify) => {
     return { success: true, progress };
   });
 
+  // POST /api/progress/:videoId/watched - Mark watched (DELETE /:videoId marks it unwatched)
+  fastify.post('/:videoId/watched', async (request, reply) => {
+    const { videoId } = request.params as { videoId: string };
+    const video = await prisma.video.findUnique({ where: { videoId }, select: { durationSeconds: true } });
+    if (!video) return reply.code(404).send({ error: 'Video not found' });
+    const data = { positionSeconds: video.durationSeconds ?? 0, durationSeconds: video.durationSeconds, lastWatchedAt: new Date().toISOString(), completed: true };
+    const progress = await prisma.watchProgress.upsert({ where: { videoId }, create: { videoId, ...data }, update: data });
+    return { success: true, progress };
+  });
+
   // GET /api/progress/:videoId - Get watch progress
   fastify.get('/:videoId', async (request, reply) => {
     const { videoId } = request.params as { videoId: string };
