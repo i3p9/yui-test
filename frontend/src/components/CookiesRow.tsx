@@ -31,7 +31,7 @@ export function CookiesRow({ onChange }: { onChange?: () => void }) {
   return (
     <Row label="YouTube cookies" detail={detail}>
       {status?.present && <Button disabled={busy} onClick={check}>Check</Button>}
-      <label className="inline-flex h-8 cursor-pointer items-center border border-zinc-700 bg-zinc-900 px-3 text-[13px] font-medium text-zinc-200 hover:border-zinc-500 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white">
+      <label className="inline-flex h-8 cursor-pointer items-center border border-zinc-700 bg-zinc-900 px-3 text-[13px] font-medium text-zinc-200 transition duration-150 hover:border-zinc-500 active:scale-[0.98] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]">
         {status?.present ? 'Replace' : 'Add cookies.txt'}
         <input type="file" accept=".txt" className="sr-only" disabled={busy}
           onChange={(e) => { void upload(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} />

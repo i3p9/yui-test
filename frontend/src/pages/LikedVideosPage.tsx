@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getLikedVideos } from '../lib/api'
 import { VideoGrid, FeedFooter } from '../components/VideoGrid'
 import { Link } from 'react-router-dom'
@@ -25,23 +25,26 @@ export function LikedVideosPage() {
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
   const [sort, setSort] = useState<'asc' | 'desc'>('desc')
+  const request = useRef(0)
 
   useEffect(() => {
     loadVideos()
   }, [page, sort])
 
   const loadVideos = async () => {
+    const id = ++request.current
     try {
       setLoading(true)
       setError(null)
       const response = await getLikedVideos({ page, limit: 40, sort })
+      if (id !== request.current) return
       // Page 1 replaces the list (handles sort changes); subsequent pages append
       setVideos((prev) => (page === 1 ? response.videos : [...prev, ...response.videos]))
       setHasMore(page < response.pagination.pages)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load liked videos')
+      if (id === request.current) setError(err instanceof Error ? err.message : 'Failed to load liked videos')
     } finally {
-      setLoading(false)
+      if (id === request.current) setLoading(false)
     }
   }
 
@@ -74,7 +77,7 @@ export function LikedVideosPage() {
       {error ? (
         <ErrorBanner onRetry={loadVideos}>{error}</ErrorBanner>
       ) : (
-        <VideoGrid videos={videos} loading={loading} empty={
+        <VideoGrid videos={videos} loading={loading} refreshing={loading && page === 1 && videos.length > 0} empty={
           <EmptyState title="No liked videos yet">
             Add the folder your liked videos are in, and they show up here.
             <div className="mt-4"><Link to="/manage" className={buttonClass()}>Manage library</Link></div>
@@ -82,7 +85,7 @@ export function LikedVideosPage() {
         } />
       )}
       <div ref={sentinelRef} />
-      <FeedFooter loading={loading} count={videos.length} />
+      <FeedFooter loading={loading && page > 1} count={videos.length} />
     </Page>
   )
 }

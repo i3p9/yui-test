@@ -61,6 +61,15 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--color-white);
+}
+
+input, textarea {
+  caret-color: var(--accent);
+}
+
 /* Plyr follows the accent */
 :root {
   --plyr-color-main: var(--accent);
@@ -149,4 +158,64 @@ body {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* Purposeful Operate-mode transitions: fast, exponential ease-out, never decorative. */
+@keyframes yui-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes yui-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes yui-drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes yui-drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes yui-menu-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes yui-menu-in-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes yui-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes yui-expand-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.yui-backdrop-in  { animation: yui-backdrop-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.yui-backdrop-out { animation: yui-backdrop-out 130ms ease-in both; }
+.yui-drawer-in    { animation: yui-drawer-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.yui-drawer-out   { animation: yui-drawer-out 140ms ease-in both; }
+.yui-menu-in      { animation: yui-menu-in 130ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.yui-menu-in-up   { animation: yui-menu-in-up 130ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.yui-toast-in     { animation: yui-toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.yui-expand-in    { animation: yui-expand-in 150ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Reduced motion: keep opacity/color state feedback, strip spatial travel and pulses. */
+@media (prefers-reduced-motion: reduce) {
+  .yui-drawer-in,
+  .yui-menu-in,
+  .yui-menu-in-up,
+  .yui-toast-in,
+  .yui-expand-in {
+    animation: yui-backdrop-in 100ms ease-out both;
+  }
+  .yui-drawer-out {
+    animation: yui-backdrop-out 90ms ease-in both;
+  }
+  .animate-pulse {
+    animation: none !important;
+  }
 }

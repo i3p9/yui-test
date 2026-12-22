@@ -100,7 +100,7 @@ function InfoRow({
       )}
 
       {details && open && (
-        <div id={panelId} className="space-y-3 border-t border-zinc-800/80 bg-zinc-900/50 px-4 py-3 text-xs text-zinc-400">
+        <div id={panelId} className="yui-expand-in space-y-3 border-t border-zinc-800/80 bg-zinc-900/50 px-4 py-3 text-xs text-zinc-400">
           {details}
         </div>
       )}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getChannelAvatarUrl } from '../lib/api'
 import { plural } from '../utils/format'
+import { FadeImg } from './ui'
 
 const PersonIcon = ({ className }: { className?: string }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -15,7 +16,7 @@ export function ChannelAvatar({ channelId, hasImage = true, className }: { chann
   return (
     <div className={`flex flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-800 ${className}`}>
       {hasImage && !failed
-        ? <img src={getChannelAvatarUrl(channelId)} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+        ? <FadeImg src={getChannelAvatarUrl(channelId)} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />
         : <PersonIcon className="h-2/3 w-2/3 text-zinc-600" />}
     </div>
   )

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { checkPath, getConfig, updateConfig } from '../lib/api'
 import type { Config, Library } from '../types'
-import { Button, Checkbox, Drawer, ErrorBanner, Field, Input, Menu, Row, Section, Select } from './ui'
+import { Button, Checkbox, Drawer, ErrorBanner, Field, InlineConfirm, Input, Menu, Row, Section, Select } from './ui'
 
 const emptyLibrary: Library = { path: '', name: '', mediaType: 'channel_archive', skip: false }
 
@@ -15,6 +15,7 @@ export function LibraryManager({ onChange }: { onChange?: () => void }) {
   const [saving, setSaving] = useState(false)
   // null = closed, -1 = adding, otherwise the index being edited
   const [editing, setEditing] = useState<number | null>(null)
+  const [removing, setRemoving] = useState<number | null>(null)
   const [form, setForm] = useState<Library>(emptyLibrary)
 
   const load = () => { getConfig().then(setConfig).catch((err) => setError(err.message)) }
@@ -50,9 +51,9 @@ export function LibraryManager({ onChange }: { onChange?: () => void }) {
     const libraries = editing === -1 ? [...config.libraries, form] : config.libraries.map((lib, i) => (i === editing ? form : lib))
     if (await save(libraries)) setEditing(null)
   }
-  const remove = (index: number) => {
-    if (!config || !confirm(`Stop reading “${config.libraries[index].name}”? The files stay on disk.`)) return
-    void save(config.libraries.filter((_, i) => i !== index))
+  const confirmRemove = async (index: number) => {
+    if (!config) return
+    if (await save(config.libraries.filter((_, i) => i !== index))) setRemoving(null)
   }
   const setIncluded = (index: number, included: boolean) =>
     config && void save(config.libraries.map((lib, i) => (i === index ? { ...lib, skip: !included } : lib)))
@@ -61,15 +62,26 @@ export function LibraryManager({ onChange }: { onChange?: () => void }) {
     <Section id="folders" title="Folders">
       {error && <div className="p-3"><ErrorBanner onRetry={load}>{error}</ErrorBanner></div>}
       {config?.libraries.map((lib, index) => (
-        <Row key={`${lib.path}-${index}`} icon={lib.mediaType === 'liked_videos' ? <HeartIcon /> : <FolderIcon />}
-          label={<span className={lib.skip ? 'text-zinc-500' : 'font-medium'}>{lib.name}</span>}
-          detail={<span title={lib.path}>{lib.path}</span>}>
-          <Checkbox label="Show in library" checked={!lib.skip} disabled={saving} onChange={(e) => setIncluded(index, e.target.checked)} />
-          <Menu label={`${lib.name} options`} items={[
-            { label: 'Edit', onSelect: () => open(index) },
-            { label: 'Remove', onSelect: () => remove(index), danger: true },
-          ]} />
-        </Row>
+        removing === index ? (
+          <InlineConfirm
+            key={`${lib.path}-${index}`}
+            message={<>Stop reading <span className="font-medium text-white">&ldquo;{lib.name}&rdquo;</span>? Files stay on disk.</>}
+            confirmLabel="Remove"
+            busy={saving}
+            onConfirm={() => void confirmRemove(index)}
+            onCancel={() => setRemoving(null)}
+          />
+        ) : (
+          <Row key={`${lib.path}-${index}`} icon={lib.mediaType === 'liked_videos' ? <HeartIcon /> : <FolderIcon />}
+            label={<span className={lib.skip ? 'text-zinc-500' : 'font-medium'}>{lib.name}</span>}
+            detail={<span title={lib.path}>{lib.path}</span>}>
+            <Checkbox label="Show in library" checked={!lib.skip} disabled={saving} onChange={(e) => setIncluded(index, e.target.checked)} />
+            <Menu label={`${lib.name} options`} items={[
+              { label: 'Edit', onSelect: () => open(index) },
+              { label: 'Remove', onSelect: () => setRemoving(index), danger: true },
+            ]} />
+          </Row>
+        )
       ))}
       <div className="px-2 py-1.5">
         <Button variant="ghost" onClick={() => open(-1)} disabled={!config}>+ Add folder</Button>

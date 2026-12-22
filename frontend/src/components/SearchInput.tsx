@@ -39,6 +39,7 @@ export function SearchInput() {
   const [spokenTotal, setSpokenTotal] = useState(0);
   const [tab, setTab] = useState<Tab>('all');
   const [isOpen, setIsOpen] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const navigate = useNavigate();
@@ -175,29 +176,59 @@ export function SearchInput() {
     }
   };
 
+  // Keep keyboard-highlighted rows visible inside the scrollable results list.
+  const activeKey = isOpen && rows[selectedIndex] ? rows[selectedIndex].key : null;
+  useEffect(() => {
+    if (activeKey) document.getElementById(`search-${activeKey}`)?.scrollIntoView({ block: 'nearest' });
+  }, [activeKey]);
+
+  const clear = () => {
+    typed.current = false;
+    setQuery('');
+    setResults(null);
+    setSpoken(null);
+    setIsOpen(false);
+    setSelectedIndex(-1);
+    inputRef.current?.focus();
+  };
+
   return (
     <div ref={boxRef} className="relative w-full max-w-2xl">
-      <div className="flex h-10 items-center border border-zinc-800 bg-zinc-950 px-3 transition-colors focus-within:border-accent">
+      <div className="flex h-10 items-center gap-2 border border-zinc-800 bg-zinc-950 px-3 transition-colors duration-150 focus-within:border-accent">
         <input
           ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => { typed.current = true; setQuery(e.target.value); }}
           onKeyDown={handleKeyDown}
-          onFocus={() => query.length >= 2 && results && setIsOpen(true)}
+          onFocus={() => { setIsFocused(true); if (query.length >= 2 && results) setIsOpen(true); }}
+          onBlur={() => setIsFocused(false)}
           placeholder="Search"
-          className="min-w-0 flex-1 bg-transparent text-sm placeholder-zinc-500 outline-none"
+          className="min-w-0 flex-1 bg-transparent text-base placeholder-zinc-500 outline-none sm:text-sm"
           aria-label="Search videos, channels and transcripts"
           role="combobox"
           aria-expanded={isOpen && !!results}
           aria-controls="search-results"
           aria-autocomplete="list"
-          aria-activedescendant={isOpen && rows[selectedIndex] ? `search-${rows[selectedIndex].key}` : undefined}
+          aria-activedescendant={activeKey ? `search-${activeKey}` : undefined}
         />
+        {query && !isLoading && (
+          <button type="button" onClick={clear} aria-label="Clear search" title="Clear"
+            className="inline-flex h-6 w-6 flex-shrink-0 items-center justify-center text-zinc-400 transition-colors hover:text-white active:scale-95">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        )}
+        {!query && !isFocused && !isLoading && (
+          <kbd aria-hidden="true" className="hidden flex-shrink-0 items-center border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-zinc-500 sm:inline-flex">
+            /
+          </kbd>
+        )}
         {isLoading ? (
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-600 border-t-accent" />
+          <div className="h-5 w-5 flex-shrink-0 animate-spin rounded-full border-2 border-zinc-600 border-t-accent" />
         ) : (
-          <svg className="h-5 w-5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="h-5 w-5 flex-shrink-0 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="square" strokeLinejoin="miter" strokeWidth={3} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         )}
@@ -205,7 +236,7 @@ export function SearchInput() {
 
       {isOpen && results && (
         // Phones: the full screen width just under the header, so titles have room.
-        <div className="fixed inset-x-0 top-14 z-50 border-y border-zinc-700 bg-zinc-900 shadow-xl shadow-black/50 sm:absolute sm:inset-x-0 sm:top-full sm:mt-2 sm:border-x">
+        <div className="yui-menu-in fixed inset-x-0 top-14 z-50 border-y border-zinc-700 bg-zinc-900 shadow-xl shadow-black/50 sm:absolute sm:inset-x-0 sm:top-full sm:mt-2 sm:border-x">
           <div className="flex gap-2 border-b border-zinc-800 p-2" role="group" aria-label="Search in">
             {([['all', 'All'], ['transcripts', 'Transcripts']] as const).map(([key, label]) => (
               <Chip key={key} size="sm" active={tab === key} onMouseDown={(e) => e.preventDefault()} onClick={() => switchTab(key)}>

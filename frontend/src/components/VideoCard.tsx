@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { clearWatchProgress, getThumbnailUrl, markWatched } from '../lib/api'
 import { formatDuration, formatFullDate, formatUploadDate } from '../utils/format'
 import { ChannelAvatar } from './ChannelCard'
-import { Menu } from './ui'
+import { FadeImg, Menu } from './ui'
 
 export interface VideoCardData {
   videoId: string
@@ -38,8 +38,8 @@ export function VideoCard({ video, progress, hideChannel = false, onProgressChan
     <div className="group min-w-0">
       <Link to={href} tabIndex={-1} aria-hidden="true" className="relative block aspect-video overflow-hidden bg-zinc-900">
         {thumbnailUrl ? (
-          <img src={thumbnailUrl} alt="" loading="lazy"
-            className="h-full w-full object-cover transition-opacity group-hover:opacity-90" />
+          <FadeImg src={thumbnailUrl} alt="" loading="lazy"
+            className="h-full w-full object-cover transition duration-200 ease-out group-hover:scale-[1.015] motion-reduce:group-hover:scale-100" />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <svg className="h-10 w-10 text-zinc-700" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
@@ -71,7 +71,7 @@ export function VideoCard({ video, progress, hideChannel = false, onProgressChan
           </div>
         </Link>
         {(onProgressChange || onRemove) && (
-          <Menu label="More actions" className="-mr-2 flex-shrink-0"
+          <Menu label="More actions" className="-mr-2 flex-shrink-0" buttonClassName="h-9 w-9"
             icon={<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>}
             items={[onRemove
               ? { label: 'Remove from watch history', onSelect: onRemove }
