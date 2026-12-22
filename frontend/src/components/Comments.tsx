@@ -25,17 +25,25 @@ export function Comments({ videoId, onSeek }: { videoId: string; onSeek: (second
 
   return (
     <section aria-labelledby="comments-heading" className="mt-6">
-      <h2 id="comments-heading" className="text-lg font-semibold">
-        Comments <span className="ml-1 font-normal text-zinc-400 tabular-nums">{total.toLocaleString()}</span>
-      </h2>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="comments-heading" className="text-lg font-semibold">
+          Comments <span className="ml-1 font-normal text-zinc-400 tabular-nums">{total.toLocaleString()}</span>
+        </h2>
+        {open && (
+          <button type="button" onClick={() => setOpen(false)} aria-expanded={true}
+            className="text-sm font-medium text-zinc-400 transition-colors hover:text-white lg:hidden">
+            Hide
+          </button>
+        )}
+      </div>
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-expanded={false}
-          className="mt-3 flex w-full items-start gap-3 bg-zinc-900 px-3.5 py-3 text-left hover:bg-zinc-800 lg:hidden">
+          className="mt-3 flex w-full items-start gap-3 bg-zinc-900 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-zinc-800 lg:hidden">
           <Avatar name={comments[0].author} small />
           <span className="line-clamp-2 min-w-0 text-sm text-zinc-200">{comments[0].text}</span>
         </button>
       )}
-      <div className={open ? '' : 'hidden lg:block'}>
+      <div className={open ? 'yui-expand-in lg:animate-none' : 'hidden lg:block'}>
         <ul className="mt-4 space-y-5">
           {comments.slice(0, shown).map((c) => <CommentItem key={c.id} comment={c} onSeek={onSeek} />)}
         </ul>
@@ -105,7 +113,7 @@ function CommentItem({ comment: c, onSeek, reply }: { comment: Comment; onSeek: 
               {c.replies.length === 1 ? '1 reply' : `${c.replies.length} replies`}
             </button>
             {repliesOpen && (
-              <ul className="mt-3 space-y-4">
+              <ul className="yui-expand-in mt-3 space-y-4">
                 {c.replies.map((r) => <CommentItem key={r.id} comment={r} onSeek={onSeek} reply />)}
               </ul>
             )}

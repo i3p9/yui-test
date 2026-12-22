@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { searchFull, searchTranscripts, type TranscriptHit } from "../lib/api";
 import { TranscriptResults } from "../components/TranscriptResults";
-import { VideoGrid } from "../components/VideoGrid";
+import { VideoGrid, gridClass } from "../components/VideoGrid";
+import { VideoCardSkeleton } from "../components/VideoCard";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { ChannelCard } from "../components/ChannelCard";
-import { Page, PageHeader, Spinner, ErrorBanner, EmptyState, Button, Chip, ChipRow } from "../components/ui";
+import { ChannelCard, ChannelCardSkeleton } from "../components/ChannelCard";
+import { Page, PageHeader, ErrorBanner, EmptyState, Button, Chip, ChipRow } from "../components/ui";
 
 const SearchIcon = () => (
 	<svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -59,6 +60,7 @@ export function SearchPage() {
 	const [spoken, setSpoken] = useState<{ items: TranscriptHit[]; total: number; pagination: { page: number; pages: number } } | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const request = useRef(0);
 
 	const query = searchParams.get("q") || "";
 	const type =
@@ -76,6 +78,7 @@ export function SearchPage() {
 				return;
 			}
 
+			const id = ++request.current;
 			setLoading(true);
 			setError(null);
 
@@ -86,15 +89,17 @@ export function SearchPage() {
 					searchFull(query, { type: onTranscripts ? "all" : type, page: onTranscripts ? 1 : page, limit }),
 					searchTranscripts(query, onTranscripts ? page : 1),
 				]);
+				if (id !== request.current) return;
 				setResults(searchResults);
 				setSpoken(transcriptResults);
 			} catch (err) {
+				if (id !== request.current) return;
 				setError(
 					err instanceof Error ? err.message : "Search failed"
 				);
 				setResults(null);
 			} finally {
-				setLoading(false);
+				if (id === request.current) setLoading(false);
 			}
 		};
 
@@ -167,7 +172,30 @@ export function SearchPage() {
 				))}
 			</ChipRow>
 
-			{loading && <Spinner label='Searching' />}
+			{loading && (
+				<div aria-busy="true" aria-label="Searching">
+					{type === "channels" ? (
+						<div className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+							{Array.from({ length: 8 }, (_, i) => <ChannelCardSkeleton key={i} />)}
+						</div>
+					) : type === "transcripts" ? (
+						<div className='space-y-6'>
+							{Array.from({ length: 4 }, (_, i) => (
+								<div key={i} className='grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[16rem_minmax(0,1fr)]'>
+									<div className='aspect-video animate-pulse bg-zinc-900' />
+									<div className='space-y-2 pt-1'>
+										<div className='h-4 w-3/4 animate-pulse bg-zinc-900' />
+										<div className='h-3 w-1/3 animate-pulse bg-zinc-900' />
+										<div className='h-3 w-full animate-pulse bg-zinc-900' />
+									</div>
+								</div>
+							))}
+						</div>
+					) : (
+						<div className={gridClass}>{Array.from({ length: 8 }, (_, i) => <VideoCardSkeleton key={i} />)}</div>
+					)}
+				</div>
+			)}
 			{error && <ErrorBanner>{error}</ErrorBanner>}
 
 			{results && !loading && (

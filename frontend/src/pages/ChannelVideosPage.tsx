@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { clearWatchProgress, getChannelBannerUrl, getChannelVideos } from '../lib/api'
-import { VideoGrid, FeedFooter } from '../components/VideoGrid'
-import type { VideoCardData } from '../components/VideoCard'
+import { VideoGrid, FeedFooter, gridClass } from '../components/VideoGrid'
+import { VideoCardSkeleton, type VideoCardData } from '../components/VideoCard'
 import { ChannelAvatar } from '../components/ChannelCard'
-import { Page, PageHeader, Spinner, ErrorBanner, EmptyState, Button, Chip, ChipRow, FadeImg, Toast } from '../components/ui'
+import { Page, PageHeader, ErrorBanner, EmptyState, Button, Chip, ChipRow, FadeImg, Toast } from '../components/ui'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { Channel } from '../types'
@@ -96,7 +96,25 @@ export function ChannelVideosPage() {
     return <Page><ErrorBanner onRetry={loadVideos}>{error}</ErrorBanner></Page>
   }
 
-  if (!channel) return <Page><Spinner label="Loading" /></Page>
+  if (!channel) {
+    return (
+      <Page>
+        <div aria-busy="true" aria-label="Loading channel">
+          <div className="mb-5 flex items-center gap-3">
+            <div className="h-9 w-9 animate-pulse rounded-full bg-zinc-900 md:h-10 md:w-10" />
+            <div className="space-y-1.5">
+              <div className="h-6 w-48 animate-pulse bg-zinc-900" />
+              <div className="h-3.5 w-20 animate-pulse bg-zinc-900" />
+            </div>
+          </div>
+          <div className="mb-5 flex gap-2">
+            {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-8 w-20 animate-pulse bg-zinc-900" />)}
+          </div>
+          <div className={gridClass}>{Array.from({ length: 12 }, (_, i) => <VideoCardSkeleton key={i} />)}</div>
+        </div>
+      </Page>
+    )
+  }
 
   return (
     <Page>

@@ -7,16 +7,16 @@ _Last updated: 2026-12-22_
 
 ## Now
 
-UX polish Pass 1 (app-wide feel, overlays, browsing & mobile hardening):
+UX polish Pass 1 (committed on `missing-info-ux` as `5b7884b`):
 - [x] Motion tokens, `prefers-reduced-motion`, browser surface polish (`index.css`), animated `Drawer` (with scroll lock + focus trap), viewport-aware animated `Menu`, animated `Toast`, `FadeImg`, `InlineConfirm`, and `ChipRow` / `ScrollShelf` horizontal overflow cues (`ui/index.tsx`).
 - [x] Search UX (clear button, `/` shortcut hint, keyboard scroll-into-view, 16px mobile input) + single-line mobile bottom nav (`Layout.tsx`) + `VideoCard` / `ChannelAvatar` subtle hover & image fade-in.
 - [x] Consistency & hardening: Undo toast on History, `HomePage` calm filter switching & Continue watching scroll cues, `ChannelVideosPage` & `LikedVideosPage` race guards + "Hide watched" empty-state & live removal, inline removal confirmation replacing `window.confirm()` (`LibraryManager`, `DownloadsPage`), Manage details expand motion, `CookiesRow` accent focus ring.
-- [x] Verified: frontend typecheck & build clean, backend tests passing, headless Chrome checked at desktop dark/light (1280×800) and mobile dark (390×844) with zero console/page errors; verified `/` shortcut, drawer scroll-lock/focus/Escape close, inline confirm, and single-line mobile bottom nav.
-- [ ] Not verified: real iOS Safari touch/focus zoom, live `prefers-reduced-motion` OS toggle, and interactive click-through of `DownloadsPage` inline confirm.
 
-UX polish Pass 2 (queued next):
-- [ ] Watch page: immediate loading state on video-to-video switches (+ stale-request guard), live active chapter highlight during playback, progress bars + `⋮` watched menu on "Up next" sidebar, Undo toast on `WatchedMenu`, square SponsorBlock notice with entrance motion, consistent `"Show more"` / `"Show less"` description toggle, and collapsible mobile comments.
-- [ ] Skeleton loaders on `ChannelsPage`, `ChannelVideosPage` initial load, and `SearchPage` (replacing centered spinners).
+UX polish Pass 2 (committed on `missing-info-ux`):
+- [x] Watch page (`WatchPage.tsx`, `Chapters.tsx`, `WatchedMenu.tsx`, `Comments.tsx`, `useSponsorSkip.tsx`): immediate loading state + stale-request guards on video-to-video switches, live active chapter highlight & current chapter title during playback, "Up next" sidebar watched progress bars + `⋮` watched menu with Undo toast, Undo toast on `WatchedMenu`, square SponsorBlock skip notice with entrance motion, consistent `"Show more"` / `"Show less"` description toggle, and collapsible mobile comments (`Hide` button + expand motion).
+- [x] Layout-matched skeleton loaders on `ChannelsPage`, `ChannelVideosPage` initial load, and `SearchPage` (+ stale-request guard on `SearchPage`).
+- [x] Verified: frontend typecheck (`tsc -b`) & production build (`vite build`) clean, 66/66 backend tests passing, headless Chrome screenshots checked on Watch (desktop dark/light, mobile dark), Channels, and Search (including skeleton state and clear button) with zero console/page errors.
+- [ ] Not verified: live playback crossing chapter boundaries, live SponsorBlock skip pill in fullscreen, mobile comments expand/collapse on a video with comments, real iOS Safari tap/zoom, and OS `prefers-reduced-motion` toggle.
 
 Previous work on branch `missing-info-ux` (off `main`, uncommitted):
 - [x] Shared YouTube error classification (`backend/src/lib/youtube-errors.ts`) + DB migration (`video.details_status`, `channel.art_status`, safety-net in `MigrationService`).

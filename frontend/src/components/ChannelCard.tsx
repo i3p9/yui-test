@@ -34,3 +34,14 @@ export function ChannelCard({ channel }: {
     </Link>
   )
 }
+
+/** Placeholder matching the footprint of a ChannelCard. */
+export function ChannelCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col items-center px-2 py-3">
+      <div className="h-24 w-24 animate-pulse rounded-full bg-zinc-900 md:h-28 md:w-28" />
+      <div className="mt-3 h-3.5 w-24 animate-pulse bg-zinc-900" />
+      <div className="mt-1.5 h-3 w-14 animate-pulse bg-zinc-900" />
+    </div>
+  )
+}
