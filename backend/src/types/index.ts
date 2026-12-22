@@ -56,6 +56,7 @@ export interface ChannelImageDownloadProgress {
 	bannersDownloaded: number;
 	failed: number;
 	currentChannel?: string;
+	error?: string;
 	errors: string[];
 }
 

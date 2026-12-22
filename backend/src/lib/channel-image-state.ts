@@ -28,7 +28,16 @@ class ChannelImageStateManager {
 			bannersDownloaded: 0,
 			failed: 0,
 			errors: [],
+			error: undefined,
 		};
+	}
+
+	setError(message: string | undefined) {
+		this.state = { ...this.state, error: message };
+	}
+
+	clearErrors() {
+		this.state = { ...this.state, error: undefined, errors: [] };
 	}
 
 	updateProgress(updates: Partial<ChannelImageDownloadProgress>) {

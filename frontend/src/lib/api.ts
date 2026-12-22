@@ -315,6 +315,12 @@ export const startMetadataFetch = (
 export const getMetadataFetchStatus = () =>
 	fetchAPI<MetadataFetchStatus>("/metadata/status");
 
+export const stopMetadataFetch = () =>
+	fetchAPI<{ stopping: boolean }>("/metadata/stop", { method: "POST" });
+
+export const retryMetadataSkipped = () =>
+	fetchAPI<{ cleared: number }>("/metadata/retry", { method: "POST" });
+
 // Channel Images
 /** `all` includes every channel, not only those with 5+ videos. */
 export const getChannelImageStatus = (all = false) =>
@@ -325,6 +331,12 @@ export const startChannelImageDownload = (all = false) =>
 		method: "POST",
 		body: JSON.stringify({ all }),
 	});
+
+export const stopChannelImageDownload = () =>
+	fetchAPI<{ stopping: boolean }>("/config/channel-images/stop", { method: "POST" });
+
+export const retryChannelImagesFailed = () =>
+	fetchAPI<{ cleared: number }>("/config/channel-images/retry", { method: "POST" });
 
 // Liked membership/order is independent of file location and may precede media.
 export interface LikedOrderStatus {
@@ -400,29 +412,36 @@ export const getPreviewsUrl = (videoId: string) => withToken(`/api/previews/${vi
 export interface TranscriptStatus {
 	videos: number;
 	withText: number;
-	/** YouTube had no captions, or the video is gone */
+	/** YouTube had no captions */
 	none: number;
+	gone: number;
+	ageRestricted: number;
+	failed: number;
 	untried: number;
-	fetch: { running: boolean; total: number; done: number; found: number; current?: string; note?: string; error?: string };
+	fetch: { running: boolean; total: number; done: number; found: number; current?: string; note?: string; error?: string; recentErrors?: Array<{ id: string; reason: string }> };
 	whisper: {
 		available: boolean;
 		modelReady: boolean;
 		modelMB: number;
 		/** videos with no text at all */
 		waiting: number;
-		state: { running: boolean; phase?: "model" | "transcribing"; modelPercent?: number; total: number; done: number; current?: string; secondsLeft?: number; error?: string };
+		failed: number;
+		state: { running: boolean; phase?: "model" | "transcribing"; modelPercent?: number; total: number; done: number; current?: string; secondsLeft?: number; error?: string; recentErrors?: Array<{ id: string; reason: string }> };
 	};
 }
 export const getTranscriptStatus = () => fetchAPI<TranscriptStatus>("/transcripts/status");
 export const startCaptionFetch = () => fetchAPI<{ started: boolean }>("/transcripts/fetch", { method: "POST" });
+export const retryTranscriptSkipped = (scope: "all" | "fetch" | "whisper" = "all") =>
+	fetchAPI<{ cleared: number }>("/transcripts/retry", { method: "POST", body: JSON.stringify({ scope }) });
 export const getMissingCaptionList = () => fetchAPI<{ count: number; content: string }>("/transcripts/missing");
 export const getMissingCommentList = () => fetchAPI<{ count: number; content: string }>("/videos/comments/missing");
-export interface CommentFetchStatus { running: boolean; total: number; done: number; found: number; note?: string; error?: string }
-export interface CommentStatus { videos: number; saved: number; none: number; missing: number; checking: boolean; error?: string }
+export interface CommentFetchStatus { running: boolean; total: number; done: number; found: number; note?: string; error?: string; recentErrors?: Array<{ id: string; reason: string }> }
+export interface CommentStatus { videos: number; saved: number; none: number; gone: number; ageRestricted: number; failed: number; missing: number; checking: boolean; error?: string }
 export const getCommentStatus = () => fetchAPI<CommentStatus>("/videos/comments/status");
 export const getCommentFetchStatus = () => fetchAPI<CommentFetchStatus>("/videos/comments/fetch");
 export const startCommentFetch = () => fetchAPI<{ started: boolean }>("/videos/comments/fetch", { method: "POST" });
 export const stopCommentFetch = () => fetchAPI<{ stopping: boolean }>("/videos/comments/stop", { method: "POST" });
+export const retryCommentsSkipped = () => fetchAPI<{ cleared: number }>("/videos/comments/retry", { method: "POST" });
 export const startTranscribing = () => fetchAPI<{ started: boolean }>("/transcripts/transcribe", { method: "POST" });
 /** Stops the caption fetch or Whisper, whichever is running. */
 export const stopTranscriptWork = () => fetchAPI<{ stopping: boolean }>("/transcripts/stop", { method: "POST" });

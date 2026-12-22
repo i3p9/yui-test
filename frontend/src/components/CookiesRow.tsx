@@ -4,7 +4,7 @@ import { formatFullDate } from '../utils/format'
 import { Button, Menu, Row } from './ui'
 
 /** YouTube cookies, shared by downloads and the caption fetch. Checked when added, and on demand. */
-export function CookiesRow() {
+export function CookiesRow({ onChange }: { onChange?: () => void }) {
   const [status, setStatus] = useState<CookieStatus | null>(null)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -19,6 +19,7 @@ export function CookiesRow() {
   const upload = (file: File | undefined) => file && run(async () => {
     if (file.size > 1024 * 1024) throw new Error('Cookie file is over 1 MB')
     setStatus(await uploadCookies(await file.text()))
+    onChange?.()
     setResult(await checkCookies())
   })
 

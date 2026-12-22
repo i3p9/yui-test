@@ -45,7 +45,7 @@ export function ManagePage() {
         <LibraryManager onChange={refresh} />
         <ScanSection history={history} onRefresh={refresh} />
         <MissingInfoSection key={refreshKey} />
-        <Section><CookiesRow /></Section>
+        <Section id="youtube-cookies"><CookiesRow onChange={refresh} /></Section>
         <Section title="Appearance">
           <Row label="Accent colour"><AccentPicker /></Row>
         </Section>

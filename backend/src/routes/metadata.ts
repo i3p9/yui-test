@@ -25,6 +25,9 @@ import { access, constants } from "fs/promises";
 
 const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 	let currentFetch: Promise<any> | null = null;
+	let currentStopper: AbortController | null = null;
+	let lastError: string | undefined;
+	let recentErrors: Array<{ id: string; reason: string }> = [];
 
 	// GET /api/metadata/stats - Get incomplete metadata statistics
 	fastify.get("/stats", async (request, reply) => {
@@ -66,10 +69,14 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 		});
 
 		// Videos the Fetch button would work on (the same set as POST /fetch), each counted once.
-		const toFetch = await prisma.video.count({
-			where: detailsToFetch,
-		});
-		const gone = await prisma.video.count({ where: { goneFromYoutube: true, missingOnDisk: false } });
+		const [totalVideos, toFetch, gone, ageRestricted, failed] = await Promise.all([
+			prisma.video.count({ where: { missingOnDisk: false } }),
+			prisma.video.count({ where: detailsToFetch }),
+			prisma.video.count({ where: { goneFromYoutube: true, missingOnDisk: false } }),
+			prisma.video.count({ where: { missingOnDisk: false, goneFromYoutube: false, detailsStatus: "age" } }),
+			prisma.video.count({ where: { missingOnDisk: false, goneFromYoutube: false, detailsStatus: "failed" } }),
+		]);
+		const complete = Math.max(0, totalVideos - toFetch - gone - ageRestricted - failed);
 
 		// Check write permissions for each library
 		const libraryPermissions: Array<{
@@ -104,8 +111,12 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			incompleteTotal: total,
 			fromFilename,
 			generatedThumbnailsCount,
+			totalVideos,
+			complete,
 			toFetch,
 			gone,
+			ageRestricted,
+			failed,
 			libraryPermissions,
 			canWriteToLibraries,
 		};
@@ -202,22 +213,32 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			});
 
 			// Start fetch in background
+			lastError = undefined;
+			recentErrors = [];
+			currentStopper = new AbortController();
 			currentFetch = fetcher
-				.fetchBatch(jobs, (progress) => {
-					// Update scan state with progress
-					scanState.updateProgress({
-						metadataFetched: progress.completed,
-						metadataFailed: progress.failed,
-						metadataThumbnailsFetched: progress.thumbnailsFetched,
-						currentMetadata: progress.current,
-					});
-				})
+				.fetchBatch(
+					jobs,
+					(progress) => {
+						scanState.updateProgress({
+							metadataFetched: progress.completed,
+							metadataFailed: progress.failed,
+							metadataThumbnailsFetched: progress.thumbnailsFetched,
+							currentMetadata: progress.current,
+						});
+						if (progress.recentErrors) recentErrors = progress.recentErrors;
+					},
+					currentStopper.signal
+				)
 				.then(async (results) => {
+					if (fetcher.lastError) lastError = fetcher.lastError;
+					recentErrors = [...fetcher.recentErrors];
 					// Update database with fetched metadata
 					for (const [videoId, result] of results) {
 						const updateData: any = {
 							hasCompleteMetadata:
 								result.parsedMetadata.hasCompleteMetadata,
+							detailsStatus: "checked",
 							metadataSource: "info_json",
 							infoJsonPath: result.infoJsonPath,
 						};
@@ -359,14 +380,16 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 				})
 				.catch((error) => {
 					console.error("Metadata fetch failed:", error);
+					lastError = error instanceof Error ? error.message : String(error);
 					scanState.updateProgress({
 						isRunning: false,
 						phase: "complete",
-						errors: [`Metadata fetch failed: ${error.message}`],
+						errors: [`Metadata fetch failed: ${lastError}`],
 					});
 				})
 				.finally(() => {
 					currentFetch = null;
+					currentStopper = null;
 					release();
 				});
 
@@ -378,6 +401,24 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 		} finally {
 			if (!backgroundStarted) release();
 		}
+	});
+
+	// POST /api/metadata/stop - Stop a running metadata fetch
+	fastify.post("/stop", async () => {
+		currentStopper?.abort();
+		return { stopping: true };
+	});
+
+	// POST /api/metadata/retry - Clear skipped (age-restricted / failed) markers so they can be tried again
+	fastify.post("/retry", async () => {
+		const prisma = getPrismaClient();
+		const res = await prisma.video.updateMany({
+			where: { detailsStatus: { in: ["age", "failed"] } },
+			data: { detailsStatus: null },
+		});
+		lastError = undefined;
+		recentErrors = [];
+		return { cleared: res.count };
 	});
 
 	// GET /api/metadata/status - Get current fetch status
@@ -392,6 +433,8 @@ const metadataRoutes: FastifyPluginAsync = async (fastify) => {
 			metadataFailed: state.metadataFailed,
 			metadataThumbnailsFetched: state.metadataThumbnailsFetched,
 			currentMetadata: state.currentMetadata,
+			error: lastError,
+			recentErrors,
 		};
 	});
 };

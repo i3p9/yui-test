@@ -71,3 +71,33 @@ test('gone channels are flagged, skipped and counted; rate limits do not flag', 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('banner-less channels are marked checked and stop retrying; 404 is gone and isolated failures mark failed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'yui-channel-nobanner-test-'));
+  useDataDir(dir);
+  process.env.YTDLP_PATH = resolve('tests/fixtures/fake-channel-yt-dlp.mjs');
+  process.env.FAKE_CHANNEL_LOG = join(dir, 'runs.log');
+  clearConfigCache();
+  try {
+    execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env: process.env, stdio: 'pipe' });
+    await new MigrationService().runMigrations();
+    const prisma = getPrismaClient();
+    for (const id of ['UCnobanner', 'UC404', 'UCbroken']) {
+      await prisma.channel.create({ data: { uploaderId: id, name: id, videoCount: 5, lastScannedAt: new Date().toISOString() } });
+    }
+    const downloader = new ChannelImageDownloader();
+    await downloader.downloadMissingImages();
+    const s = await downloader.getStatusSummary();
+    assert.equal(s.completeChannels, 1, 'banner-less channel counts as complete once checked');
+    assert.equal(s.missingEither, 0, 'nothing left to retry');
+    assert.equal(s.gone, 1, '404 channel flagged gone');
+    assert.equal(s.failed, 1, 'isolated failure flagged failed instead of looping');
+    const nobanner = await prisma.channel.findUniqueOrThrow({ where: { uploaderId: 'UCnobanner' } });
+    assert.ok(nobanner.avatarPath?.endsWith('avatar.jpg'));
+    assert.equal(nobanner.bannerPath, null);
+    assert.equal(nobanner.artStatus, 'checked');
+  } finally {
+    await disconnectDatabase();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -4,22 +4,25 @@
 // Fetches missing metadata from YouTube using yt-dlp
 
 import { runYtDlp } from "./yt-dlp-runner.js";
-import { mkdir, readFile, stat } from "fs/promises";
-import { join, basename, dirname } from "path";
+import { mkdir, readFile } from "fs/promises";
+import { join, dirname } from "path";
 import { existsSync } from "fs";
 import pLimit from "p-limit";
 import type { InfoJson } from "../types/index.js";
 import type { Prisma } from "@prisma/client";
 import { getPrismaClient } from "../lib/database.js";
-import { GONE, LIMITED } from "./caption-fetcher.js";
+import { classifyYtDlpError, compactYtDlpError, RATE_LIMIT_MESSAGE, type YtDlpErrorKind } from "../lib/youtube-errors.js";
+import { cookieFile } from "./download-storage.js";
 
-// What the details fetch works on. Videos YouTube no longer has are left out.
+// What the details fetch works on: on-disk videos not known gone, checked, age-locked, or failed.
 export const detailsToFetch: Prisma.VideoWhereInput = {
+	missingOnDisk: false,
 	goneFromYoutube: false,
-	OR: [{ hasCompleteMetadata: false, missingOnDisk: false }, { thumbnailSource: { not: "original" } }],
+	detailsStatus: null,
+	OR: [{ hasCompleteMetadata: false }, { thumbnailSource: { not: "original" } }],
 };
 
-
+const THUMB_EXTS = [".webp", ".jpg", ".jpeg", ".png"];
 
 export interface MetadataFetchJob {
 	videoId: string;
@@ -56,6 +59,13 @@ export interface MetadataFetchProgress {
 	current?: string; // Current video being processed
 	metadataFetched: number;
 	thumbnailsFetched: number;
+	error?: string;
+	recentErrors?: Array<{ id: string; reason: string }>;
+}
+
+interface FetchAttemptError {
+	kind: YtDlpErrorKind;
+	reason: string;
 }
 
 export class MetadataFetcher {
@@ -63,6 +73,8 @@ export class MetadataFetcher {
 	private concurrency: number;
 	private limiter: ReturnType<typeof pLimit>;
 	private saveLocation: "with_video" | "app_data";
+	lastError?: string;
+	recentErrors: Array<{ id: string; reason: string }> = [];
 
 	constructor(
 		metadataDir: string,
@@ -79,94 +91,104 @@ export class MetadataFetcher {
 	 * Fetch metadata for a single video using yt-dlp
 	 */
 	async fetchForVideo(
-		job: MetadataFetchJob
+		job: MetadataFetchJob,
+		options: { signal?: AbortSignal; recordFailure?: boolean } = {}
 	): Promise<MetadataFetchResult | null> {
-		const { videoId, videoPath, thumbnailPath, thumbnailSource } =
-			job;
+		const outcome = await this.attemptVideo(job, options.signal, options.recordFailure ?? true);
+		return outcome.result;
+	}
+
+	private async attemptVideo(
+		job: MetadataFetchJob,
+		signal?: AbortSignal,
+		recordFailure = true
+	): Promise<{ result: MetadataFetchResult | null; error?: FetchAttemptError }> {
+		const { videoId, videoPath, thumbnailPath, thumbnailSource } = job;
 
 		try {
-			// Determine output directory based on saveLocation
-			let outputDir: string;
-			if (this.saveLocation === "with_video") {
-				// Save in the same folder as the video file
-				outputDir = dirname(videoPath);
-			} else {
-				// Save in app's metadata directory
-				outputDir = join(this.metadataDir, videoId);
-			}
+			if (signal?.aborted) return { result: null };
 
-			// Create output directory
+			const outputDir = this.saveLocation === "with_video"
+				? dirname(videoPath)
+				: join(this.metadataDir, videoId);
+
 			await mkdir(outputDir, { recursive: true });
 
 			const infoJsonPath = join(outputDir, `${videoId}.info.json`);
-			const thumbnailOutputPath = join(outputDir, `${videoId}.webp`);
-			console.log("thumbnailOutputPath:: ", thumbnailOutputPath);
-			console.log("infoJsonPath:: ", infoJsonPath);
+			const findThumbnail = () =>
+				THUMB_EXTS.map((ext) => join(outputDir, `${videoId}${ext}`)).find((p) => existsSync(p));
 
-			// Check if metadata already exists
 			const metadataExists = existsSync(infoJsonPath);
 			const shouldFetchThumbnail =
 				!thumbnailPath || thumbnailSource === "extracted";
 
 			if (metadataExists && !shouldFetchThumbnail) {
-				console.log(
-					`Metadata already exists for ${videoId}, skipping fetch`
-				);
 				const metadata = await this.parseInfoJson(infoJsonPath);
 				return {
-					videoId,
-					infoJsonPath,
-					thumbnailPath,
-					parsedMetadata: metadata,
+					result: {
+						videoId,
+						infoJsonPath,
+						thumbnailPath,
+						parsedMetadata: metadata,
+					},
 				};
 			}
 
-			console.log(
-				`Fetching metadata for ${videoId} from YouTube using yt-dlp`
-			);
-
-			// Build yt-dlp command
 			const command = this.buildYtDlpCommand(
 				videoId,
 				outputDir,
 				shouldFetchThumbnail
 			);
 
-			// Execute yt-dlp
-			const result = await runYtDlp(command, { timeoutMs: 10 * 60_000 });
+			const result = await runYtDlp(command, { signal, timeoutMs: 10 * 60_000 });
+			if (signal?.aborted) return { result: null };
 			if (result.exitCode !== 0 || result.error) throw new Error(result.error || "yt-dlp failed");
 
-			// Check if info.json was created
 			if (!existsSync(infoJsonPath)) {
 				throw new Error("info.json not created by yt-dlp");
 			}
 
-			// Parse the fetched metadata
 			const metadata = await this.parseInfoJson(infoJsonPath);
 
-			// Check if thumbnail was fetched
 			let fetchedThumbnailPath = thumbnailPath;
-			if (shouldFetchThumbnail && existsSync(thumbnailOutputPath)) {
-				fetchedThumbnailPath = thumbnailOutputPath;
-				console.log(`Thumbnail fetched for ${videoId}`);
+			const downloadedThumb = shouldFetchThumbnail ? findThumbnail() : undefined;
+			if (downloadedThumb) {
+				fetchedThumbnailPath = downloadedThumb;
 			}
 
 			return {
-				videoId,
-				infoJsonPath,
-				thumbnailPath: fetchedThumbnailPath,
-				parsedMetadata: metadata,
+				result: {
+					videoId,
+					infoJsonPath,
+					thumbnailPath: fetchedThumbnailPath,
+					parsedMetadata: metadata,
+				},
 			};
 		} catch (error) {
-			console.error(
-				`Failed to fetch metadata for ${videoId}:`,
-				error
-			);
-			const message = error instanceof Error ? error.message : "";
-			if (GONE.test(message) && !LIMITED.test(message)) {
-				await getPrismaClient().video.update({ where: { videoId }, data: { goneFromYoutube: true } }).catch(() => {});
+			if (signal?.aborted) return { result: null };
+			const message = error instanceof Error ? error.message : String(error);
+			const kind = classifyYtDlpError(message);
+			const reason = compactYtDlpError(message);
+			console.warn(`Metadata for ${videoId}: ${kind}, ${reason}`);
+
+			const prisma = getPrismaClient();
+			if (kind === "gone") {
+				await prisma.video.update({
+					where: { videoId },
+					data: { goneFromYoutube: true, detailsStatus: null },
+				}).catch(() => {});
+			} else if (kind === "age") {
+				await prisma.video.update({
+					where: { videoId },
+					data: { detailsStatus: "age" },
+				}).catch(() => {});
+			} else if (kind === "other" && recordFailure) {
+				await prisma.video.update({
+					where: { videoId },
+					data: { detailsStatus: "failed" },
+				}).catch(() => {});
 			}
-			return null;
+			return { result: null, error: { kind, reason } };
 		}
 	}
 
@@ -175,60 +197,86 @@ export class MetadataFetcher {
 	 */
 	async fetchBatch(
 		jobs: MetadataFetchJob[],
-		onProgress?: (progress: MetadataFetchProgress) => void
+		onProgress?: (progress: MetadataFetchProgress) => void,
+		signal?: AbortSignal
 	): Promise<Map<string, MetadataFetchResult>> {
 		const results = new Map<string, MetadataFetchResult>();
+		this.lastError = undefined;
+		this.recentErrors = [];
 		let completed = 0;
 		let failed = 0;
 		let metadataFetched = 0;
 		let thumbnailsFetched = 0;
+		let limitedInARow = 0;
+		let otherInARow = 0;
+		const batchStop = new AbortController();
+		const onAbort = () => batchStop.abort();
+		signal?.addEventListener("abort", onAbort, { once: true });
+		if (signal?.aborted) batchStop.abort();
 
-		// Process jobs with concurrency limit
-		await Promise.all(
-			jobs.map((job) =>
-				this.limiter(async () => {
-					// Update progress
-					if (onProgress) {
-						onProgress({
-							total: jobs.length,
-							completed,
-							failed,
-							current: job.videoId,
-							metadataFetched,
-							thumbnailsFetched,
-						});
-					}
+		const emit = (current?: string) => {
+			onProgress?.({
+				total: jobs.length,
+				completed,
+				failed,
+				current,
+				metadataFetched,
+				thumbnailsFetched,
+				error: this.lastError,
+				recentErrors: [...this.recentErrors],
+			});
+		};
 
-					const result = await this.fetchForVideo(job);
+		try {
+			await Promise.all(
+				jobs.map((job) =>
+					this.limiter(async () => {
+						if (batchStop.signal.aborted) return;
+						emit(job.videoId);
 
-					if (result) {
-						results.set(job.videoId, result);
-						completed++;
-						metadataFetched++;
+						// Don't permanently mark a 3rd consecutive unknown failure — likely systemic.
+						const shouldMarkOther = otherInARow < 2;
+						const { result, error } = await this.attemptVideo(job, batchStop.signal, shouldMarkOther);
+						if (batchStop.signal.aborted) return;
 
-						if (
-							result.thumbnailPath &&
-							result.thumbnailPath !== job.thumbnailPath
-						) {
-							thumbnailsFetched++;
+						if (result) {
+							results.set(job.videoId, result);
+							completed++;
+							metadataFetched++;
+							limitedInARow = 0;
+							otherInARow = 0;
+							if (result.thumbnailPath && result.thumbnailPath !== job.thumbnailPath) {
+								thumbnailsFetched++;
+							}
+						} else if (error) {
+							failed++;
+							if (error.kind === "limited") {
+								otherInARow = 0;
+								if (++limitedInARow >= 3) {
+									this.lastError = RATE_LIMIT_MESSAGE;
+									batchStop.abort();
+								}
+							} else if (error.kind === "other") {
+								limitedInARow = 0;
+								this.recentErrors.push({ id: job.videoId, reason: error.reason });
+								if (this.recentErrors.length > 10) this.recentErrors.shift();
+								if (++otherInARow >= 3) {
+									this.lastError = error.reason;
+									batchStop.abort();
+								}
+							} else {
+								limitedInARow = 0;
+								otherInARow = 0;
+							}
 						}
-					} else {
-						failed++;
-					}
 
-					// Update final progress for this job
-					if (onProgress) {
-						onProgress({
-							total: jobs.length,
-							completed,
-							failed,
-							metadataFetched,
-							thumbnailsFetched,
-						});
-					}
-				})
-			)
-		);
+						emit(job.videoId);
+					})
+				)
+			);
+		} finally {
+			signal?.removeEventListener("abort", onAbort);
+		}
 
 		return results;
 	}
@@ -243,22 +291,20 @@ export class MetadataFetcher {
 	): string[] {
 		const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-		// Base command
 		const parts = [
 			"--no-playlist",
 			"--write-info-json",
-			"--skip-download", // Don't download the video
+			"--skip-download",
 		];
 
-		// Add thumbnail fetching if needed
 		if (fetchThumbnail) {
 			parts.push("--write-thumbnail");
 		}
+		if (existsSync(cookieFile())) {
+			parts.push("--cookies", cookieFile());
+		}
 
-		// Output template
 		parts.push("-o", `${join(outputDir, videoId)}.%(ext)s`);
-
-		// Video URL
 		parts.push("--", videoUrl);
 
 		return parts;

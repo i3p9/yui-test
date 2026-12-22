@@ -21,11 +21,14 @@ const modelPath = () => join(whisperDir(), MODEL.file);
 // Leave a core free so playback stays smooth; the work also runs at the lowest priority.
 const THREADS = Math.max(1, availableParallelism() - 1);
 
-/** Videos with no text at all: no subtitle file, and nothing from YouTube. */
+/** Videos with no text at all: no subtitle file, and nothing from YouTube yet (excludes prior Whisper failures). */
 const candidates = {
 	missingOnDisk: false,
 	subtitles: { none: {} },
-	OR: [{ transcript: null }, { transcript: { source: "none" } }],
+	OR: [
+		{ transcript: null },
+		{ transcript: { source: { in: ["none", "age", "failed"] } } },
+	],
 };
 
 export interface TranscribeState {
@@ -38,6 +41,7 @@ export interface TranscribeState {
 	/** estimate from the speed so far */
 	secondsLeft?: number;
 	error?: string;
+	recentErrors?: Array<{ id: string; reason: string }>;
 }
 
 /** Runs a program at the lowest priority; resolves to null on success, else the last line it printed. */
@@ -59,11 +63,15 @@ class Transcriber {
 	start(): boolean {
 		if (this.state.running) return false;
 		this.stopper = new AbortController();
-		this.state = { running: true, total: 0, done: 0 };
+		this.state = { running: true, total: 0, done: 0, recentErrors: [] };
 		void this.run(this.stopper.signal)
 			.catch((error) => { if (!this.stopper?.signal.aborted) this.state.error = error instanceof Error ? error.message : String(error); })
 			.finally(() => { this.state = { ...this.state, running: false, phase: undefined, current: undefined, secondsLeft: undefined }; this.stopper = null; });
 		return true;
+	}
+
+	clearErrors(): void {
+		this.state = { ...this.state, error: undefined, recentErrors: [] };
 	}
 
 	stop(): void {
@@ -113,7 +121,10 @@ class Transcriber {
 
 			if (error) {
 				console.warn(`Whisper: ${video.videoId} failed, ${error}`);
+				this.state.recentErrors = [...(this.state.recentErrors ?? []), { id: video.videoId, reason: error.slice(0, 180) }].slice(-10);
 				if (++failedInARow >= 3) { this.state.error = error; return; }
+				// Mark isolated failures (e.g. video with no audio stream) so Whisper doesn't loop forever.
+				await saveTranscript(video.videoId, { source: "whisper_failed", language: null, path: "", fileSize: null }, []);
 			} else {
 				const path = `${out}.vtt`;
 				const lines = chunkLines(parseSubtitles(await readFile(path, "utf-8")));
@@ -139,11 +150,17 @@ let available: Promise<boolean> | null = null;
 export async function whisperStatus() {
 	// Checked once: whether whisper.cpp is installed at all.
 	available ??= run(binary(), ["--help"], new AbortController().signal).then((error) => !error || !/ENOENT/.test(error));
+	const prisma = getPrismaClient();
+	const [waiting, failed] = await Promise.all([
+		prisma.video.count({ where: candidates }),
+		prisma.transcript.count({ where: { source: "whisper_failed", video: { missingOnDisk: false } } }),
+	]);
 	return {
 		available: await available,
 		modelReady: existsSync(modelPath()),
 		modelMB: Math.round(MODEL.bytes / 1_000_000),
-		waiting: await getPrismaClient().video.count({ where: candidates }),
+		waiting,
+		failed,
 		state: transcriber.state,
 	};
 }

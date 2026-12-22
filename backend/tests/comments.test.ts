@@ -12,7 +12,7 @@ import { ScanOrchestrator } from '../src/services/scan-orchestrator.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { commentStatus, forgetCommentStatus, missingComments, readComments, threadComments } from '../src/services/comments.js';
+import { clearSkippedComments, commentStatus, forgetCommentStatus, missingComments, readComments, threadComments } from '../src/services/comments.js';
 import { commentFetcher } from '../src/services/comment-fetcher.js';
 
 // The shape yt-dlp writes: one flat list, replies pointing at their parent. A reply to a reply
@@ -75,18 +75,18 @@ test('comments come from beside the video or data/comments, and the rest are lis
     assert.equal((await commentStatus()).checking, true);
     assert.equal((await commentStatus()).checking, true);
     await waitFor(async () => !(await commentStatus()).checking);
-    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 1, missing: 3, checking: false });
+    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 1, gone: 0, ageRestricted: 0, failed: 0, missing: 3, checking: false });
     await writeFile(join(dir, 'comments', 'ccccccccccc.json'), 'null\n');
     forgetCommentStatus();
     await waitFor(async () => !(await commentStatus()).checking);
-    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 2, missing: 2, checking: false });
+    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 2, gone: 0, ageRestricted: 0, failed: 0, missing: 2, checking: false });
     // Forgetting while a check runs: the old result is dropped and the numbers end up fresh.
     forgetCommentStatus();
     assert.equal((await commentStatus()).checking, true);
     await rm(join(dir, 'comments', 'ccccccccccc.json'));
     forgetCommentStatus();
     await waitFor(async () => !(await commentStatus()).checking);
-    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 1, missing: 3, checking: false });
+    assert.deepEqual(await commentStatus(), { videos: 6, saved: 2, none: 1, gone: 0, ageRestricted: 0, failed: 0, missing: 3, checking: false });
     forgetCommentStatus();
 
     // Fetching them, with a stand-in for yt-dlp that writes where --print-to-file says.
@@ -108,6 +108,13 @@ esac
     while (commentFetcher.state.running) await new Promise((done) => setTimeout(done, 20));
     assert.deepEqual([commentFetcher.state.found, commentFetcher.state.done, commentFetcher.state.error], [1, 3, undefined]);
     assert.equal((await readComments(await video('ccccccccccc'))).length, 2);
+    assert.equal((await video('eeeeeeeeeee')).goneFromYoutube, true, 'gone video marked on video table too');
+    assert.deepEqual(await missingComments(), [], 'age-restricted video is skipped rather than looping forever');
+    forgetCommentStatus();
+    await waitFor(async () => !(await commentStatus()).checking);
+    assert.deepEqual(await commentStatus(), { videos: 6, saved: 3, none: 1, gone: 1, ageRestricted: 1, failed: 0, missing: 0, checking: false });
+    // Retrying skipped markers brings the age-restricted video back into missingComments.
+    assert.equal(await clearSkippedComments(['age']), 1);
     assert.deepEqual(await missingComments(), ['fffffffffff']);
   } finally {
     delete process.env.YTDLP_PATH;

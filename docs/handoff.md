@@ -7,21 +7,19 @@ _Last updated: 2026-12-21_
 
 ## Now
 
-Branch `missing-info-stats`, not pushed:
-- fetchAPI sends `{}` on body-less POSTs: a reverse proxy turned empty POSTs into a 415 (seen on Transcripts → Stop).
-- Manage → Missing info shows counts per row (missing / gone / not tried), buttons only when there's work.
-- New migration: `gone_from_youtube` on video and channel. Docker runs it on start.
+Branch `missing-info-ux` (off `main`, uncommitted):
+- [x] Shared YouTube error classification (`backend/src/lib/youtube-errors.ts`) + DB migration (`video.details_status`, `channel.art_status`, safety-net in `MigrationService`).
+- [x] Stopped retry loops and unified controls across all Missing info fetchers:
+  - Video details: picks up `.jpg`/`.jpeg`/`.png` thumbnails (not only `.webp`), adds `missingOnDisk: false` to both branches, passes cookies, stops on 3 consecutive rate-limits/unknown errors, adds `POST /api/metadata/stop` & `/retry`.
+  - Channel art: marks banner-less channels `artStatus = 'checked'` when yt-dlp succeeds (no more endless retries or fake missing-banner errors), adds cookies, rate-limit stop, `POST /api/config/channel-images/stop` & `/retry`.
+  - Transcripts/Whisper & Comments: share `video.goneFromYoutube` (skipping already-gone videos and surfacing them on `/only-on-yui`), persist `age` / `failed` / `whisper_failed` markers with `POST /retry` endpoints, and auto-clear `age` markers when cookies are uploaded (`PUT /api/cookies`).
+- [x] Overhauled `MissingInfoSection.tsx`: calm 1-line rows at rest, unified inline `ProgressBar` + `Stop` button across all jobs, expandable inline details panel (full breakdown, `Only on yui` link, cookies hint, recent failure reasons, secondary actions), Whisper folded into `Transcripts`.
+- [x] Verified: 66/66 backend tests, backend & frontend typechecks clean, Chrome screenshots checked for dark/light/mobile (resting & expanded).
+- [ ] Not verified: live running `ProgressBar` / `Stop` mid-fetch against real YouTube, and real NAS migration on an existing production DB.
 
-Branch `chapters-watched-installable-gone` (on top of `missing-info-stats`, not pushed), Session A (built in parallel, merged by hand; tests 58/58, both typechecks clean; each part checked in a browser separately, not all together):
-- [x] Chapters: read from info.json on each `GET /api/videos/:id` (backend/src/services/chapters.ts), Plyr markers + list under the video (components/Chapters.tsx).
-- [x] Watched state: `POST /api/progress/:id/watched` (completed + full position), unwatched = existing DELETE. ⋮ menu on cards (VideoGrid passes `onProgressChange`), WatchedMenu on the watch page, "Hide watched" chip on channel pages (`?hideWatched=1`, localStorage `yui_hide_watched`).
-- [x] Installable app: manifest + icons in frontend/public, Media Session hook (hooks/useMediaSession.ts), prev/next = Older/Newer. No service worker.
-- [x] Only on yui: `/only-on-yui` page, `GET /api/library/latest?gone=true` (gone video or gone channel). No availability checker: decided against extra YouTube requests.
-
-Branch `sponsorblock-previews` (off `chapters-watched-installable-gone`, not pushed), Session B, two agents merged by hand; tests 65/65, both typechecks clean:
-- [x] SponsorBlock: `GET /api/videos/:id/segments` (services/sponsorblock.ts, sha256 4-char prefix, 3s timeout, 6h memory cache, `SPONSORBLOCK=false`). hooks/useSponsorSkip.tsx skips "sponsor" only, "Skipped sponsor · Undo" pill. Checked in headless Chromium (desktop with controls showing/hidden, fullscreen layout, light theme, mobile 390px/360px; fixed light-theme colours to stay dark over video and tightened mobile bottom offset to `bottom-13 sm:bottom-16`).
-- [x] Seek-bar previews: services/previews.ts + routes/previews.ts, `data/previews/<id>/sprite.jpg` + `thumbs.vtt`, nice 19, one at a time, filled at startup and after scans, open video jumps the queue; `failed` marker stops retries; `PREVIEWS=false`. Scan tests set PREVIEWS=false (fake mp4s raced temp-dir cleanup). Hover popup checked in headless Chrome (25% and 75% on the seek bar, distinct frames and timestamps).
-- [ ] Not checked: native browser fullscreen on a real display (headless Chrome denies `requestFullscreen`; tested with Plyr's fullscreen layout class and confirmed the portal mounts inside `.plyr`, which Plyr takes fullscreen on desktop/Android, not iOS native AVPlayer); generation time on the NAS (~5-7s per 6 min 1080p VP9 on the Mac). Previews appear on the second visit (no polling). One unexplained test failure seen once right after the fix, then 6 clean runs.
+Recent merges to `main`:
+- `missing-info-stats`, `chapters-watched-installable-gone`, `history-page`, and `sponsorblock-previews` are all merged on `main`.
+- Not yet checked from `sponsorblock-previews`: native browser fullscreen on a real display; preview generation time on the NAS.
 Branch `history-page` (on top of `chapters-watched-installable-gone`, not pushed), Session B:
 - [x] History page `/history` (nav item after Only on yui): `GET /api/progress/history?page&limit&q` lists every watch_progress row (started or finished, not missing on disk), last watched first; q matches title or channel. Card ⋮ → "Remove from watch history" = existing DELETE. Test in watched.test.ts; checked headless at 1280 and 390 wide.
 

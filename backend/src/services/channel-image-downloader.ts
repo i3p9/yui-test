@@ -17,11 +17,12 @@ import {
 import { extname, join, resolve } from "path";
 import { tmpdir } from "os";
 import { mkdtemp } from "fs/promises";
+import { existsSync } from "fs";
 import { getPrismaClient } from "../lib/database.js";
-import { loadConfig } from "../lib/config.js";
 import { channelImageState } from "../lib/channel-image-state.js";
 import pLimit from "p-limit";
-import { GONE, LIMITED } from "./caption-fetcher.js";
+import { classifyYtDlpError, compactYtDlpError, RATE_LIMIT_MESSAGE, type YtDlpErrorKind } from "../lib/youtube-errors.js";
+import { cookieFile } from "./download-storage.js";
 
 
 // Default threshold skips channels you only have a stray liked video from.
@@ -43,14 +44,20 @@ export interface ChannelImageStatusSummary {
 	missingAvatar: number;
 	missingBanner: number;
 	gone: number;
+	failed: number;
 }
 
 export class ChannelImageDownloader {
 	private prisma = getPrismaClient();
 
-	async downloadMissingImages(minVideos = MIN_VIDEO_COUNT): Promise<void> {
+	async downloadMissingImages(minVideos = MIN_VIDEO_COUNT, signal?: AbortSignal): Promise<void> {
 		const channels = await this.prisma.channel.findMany({
-			where: { videoCount: { gte: minVideos }, goneFromYoutube: false },
+			where: {
+				videoCount: { gte: minVideos },
+				goneFromYoutube: false,
+				artStatus: null,
+				OR: [{ avatarPath: null }, { bannerPath: null }],
+			},
 			orderBy: [{ videoCount: "desc" }, { name: "asc" }],
 			select: {
 				uploaderId: true,
@@ -63,8 +70,12 @@ export class ChannelImageDownloader {
 
 		channelImageState.start(channels.length);
 
+		const batchStop = new AbortController();
+		const onAbort = () => batchStop.abort();
+		signal?.addEventListener("abort", onAbort, { once: true });
+		if (signal?.aborted) batchStop.abort();
+
 		try {
-			const config = await loadConfig();
 			const channelRoot = join(thumbnailsDir(), "channels");
 			await mkdir(channelRoot, { recursive: true });
 
@@ -73,11 +84,14 @@ export class ChannelImageDownloader {
 			let avatarsDownloaded = 0;
 			let bannersDownloaded = 0;
 			let failed = 0;
+			let limitedInARow = 0;
+			let otherInARow = 0;
 
 			// Two channels at a time: each is a separate yt-dlp run that mostly waits on
 			// the network. Kept low to stay gentle with YouTube.
 			const limit = pLimit(2);
 			await Promise.all(channels.map((channel) => limit(async () => {
+				if (batchStop.signal.aborted) return;
 				channelImageState.updateProgress({
 					currentChannel: channel.name || channel.uploaderId,
 				});
@@ -87,32 +101,57 @@ export class ChannelImageDownloader {
 					const bannerExists = await this.pathExists(channel.bannerPath);
 
 					if (avatarExists && bannerExists) {
+						await this.prisma.channel.update({
+							where: { uploaderId: channel.uploaderId },
+							data: { artStatus: "checked" },
+						});
 						processed++;
 						skipped++;
-						channelImageState.updateProgress({
-							processed,
-							skipped,
-						});
+						channelImageState.updateProgress({ processed, skipped });
 						return;
 					}
 
-					const result = await this.downloadForChannel(channel, channelRoot);
+					const result = await this.downloadForChannel(channel, channelRoot, batchStop.signal);
+					if (batchStop.signal.aborted) return;
 
-					if (result.avatarPath) {
-						avatarsDownloaded++;
-					}
-					if (result.bannerPath) {
-						bannersDownloaded++;
-					}
+					if (result.avatarPath) avatarsDownloaded++;
+					if (result.bannerPath) bannersDownloaded++;
+
 					if (result.error) {
-						if (GONE.test(result.error) && !LIMITED.test(result.error)) {
+						const kind = result.errorKind ?? classifyYtDlpError(result.error);
+						const cleanReason = compactYtDlpError(result.error);
+						if (kind === "gone") {
 							await this.prisma.channel.update({
 								where: { uploaderId: channel.uploaderId },
-								data: { goneFromYoutube: true },
+								data: { goneFromYoutube: true, artStatus: null },
 							});
+							limitedInARow = 0;
+							otherInARow = 0;
+						} else if (kind === "limited") {
+							otherInARow = 0;
+							if (++limitedInARow >= 3) {
+								channelImageState.setError(RATE_LIMIT_MESSAGE);
+								batchStop.abort();
+							}
+						} else {
+							limitedInARow = 0;
+							// Mark isolated channel failures so they don't loop forever; stop if 3 fail in a row.
+							if (otherInARow < 2) {
+								await this.prisma.channel.update({
+									where: { uploaderId: channel.uploaderId },
+									data: { artStatus: "failed" },
+								});
+							}
+							channelImageState.addError(`${channel.name || channel.uploaderId}: ${cleanReason}`);
+							if (++otherInARow >= 3) {
+								channelImageState.setError(cleanReason);
+								batchStop.abort();
+							}
 						}
 						failed++;
-						channelImageState.addError(result.error);
+					} else {
+						limitedInARow = 0;
+						otherInARow = 0;
 					}
 
 					processed++;
@@ -123,19 +162,16 @@ export class ChannelImageDownloader {
 						failed,
 					});
 				} catch (error) {
+					if (batchStop.signal.aborted) return;
 					processed++;
 					failed++;
-					const message = `Failed ${channel.uploaderId}: ${
-						error instanceof Error ? error.message : String(error)
-					}`;
-					channelImageState.addError(message);
-					channelImageState.updateProgress({
-						processed,
-						failed,
-					});
+					const reason = compactYtDlpError(error instanceof Error ? error.message : String(error));
+					channelImageState.addError(`${channel.name || channel.uploaderId}: ${reason}`);
+					channelImageState.updateProgress({ processed, failed });
 				}
 			})));
 		} finally {
+			signal?.removeEventListener("abort", onAbort);
 			channelImageState.complete();
 		}
 	}
@@ -143,15 +179,22 @@ export class ChannelImageDownloader {
 	async getStatusSummary(minVideos = MIN_VIDEO_COUNT): Promise<ChannelImageStatusSummary> {
 		const eligible = { videoCount: { gte: minVideos } };
 		const count = (where: object) => this.prisma.channel.count({ where: { ...eligible, ...where } });
-		const live = { goneFromYoutube: false };
-		const [eligibleChannels, completeChannels, missingEither, missingAvatar, missingBanner, gone] =
+		const pending = { goneFromYoutube: false, artStatus: null };
+		const [eligibleChannels, completeChannels, missingEither, missingAvatar, missingBanner, gone, failed] =
 			await Promise.all([
 				count({}),
-				count({ avatarPath: { not: null }, bannerPath: { not: null } }),
-				count({ ...live, OR: [{ avatarPath: null }, { bannerPath: null }] }),
-				count({ ...live, avatarPath: null }),
-				count({ ...live, bannerPath: null }),
+				count({
+					goneFromYoutube: false,
+					OR: [
+						{ artStatus: "checked" },
+						{ avatarPath: { not: null }, bannerPath: { not: null } },
+					],
+				}),
+				count({ ...pending, OR: [{ avatarPath: null }, { bannerPath: null }] }),
+				count({ ...pending, avatarPath: null }),
+				count({ ...pending, bannerPath: null }),
 				count({ goneFromYoutube: true }),
+				count({ goneFromYoutube: false, artStatus: "failed" }),
 			]);
 
 		return {
@@ -161,16 +204,19 @@ export class ChannelImageDownloader {
 			missingAvatar,
 			missingBanner,
 			gone,
+			failed,
 		};
 	}
 
 	private async downloadForChannel(
 		channel: ChannelImageRecord,
-		channelRoot: string
+		channelRoot: string,
+		signal?: AbortSignal
 	): Promise<{
 		avatarPath?: string;
 		bannerPath?: string;
 		error?: string;
+		errorKind?: YtDlpErrorKind;
 	}> {
 		const needsAvatar = !(await this.pathExists(channel.avatarPath));
 		const needsBanner = !(await this.pathExists(channel.bannerPath));
@@ -189,22 +235,27 @@ export class ChannelImageDownloader {
 						"0",
 						"--skip-download",
 						"--write-all-thumbnails",
+						...(existsSync(cookieFile()) ? ["--cookies", cookieFile()] : []),
+						"--",
 						`https://www.youtube.com/channel/${channel.uploaderId}`,
 					],
 					{
 						cwd: tempDir,
+						signal,
 						timeoutMs: 10 * 60_000,
 					}
 				);
+				if (signal?.aborted) return {};
 				if (result.exitCode !== 0 || result.error) throw new Error(result.error || "yt-dlp failed");
 			} catch (error: any) {
+				if (signal?.aborted) return {};
 				const stderr = this.compactOutput(error?.stderr);
 				const stdout = this.compactOutput(error?.stdout);
 				const details = stderr || stdout || this.compactOutput(error?.message);
+				const raw = details || `yt-dlp failed for ${channel.uploaderId}`;
 				return {
-					error: details
-						? `yt-dlp failed for ${channel.uploaderId}: ${details}`
-						: `yt-dlp failed for ${channel.uploaderId}`,
+					error: raw,
+					errorKind: classifyYtDlpError(raw),
 				};
 			}
 
@@ -220,7 +271,8 @@ export class ChannelImageDownloader {
 			const updateData: {
 				avatarPath?: string;
 				bannerPath?: string;
-			} = {};
+				artStatus: string;
+			} = { artStatus: "checked" };
 
 			if (needsAvatar && avatarSource) {
 				updateData.avatarPath = await this.storeAsset(
@@ -238,36 +290,16 @@ export class ChannelImageDownloader {
 				);
 			}
 
-			if (Object.keys(updateData).length > 0) {
-				await this.prisma.channel.update({
-					where: { uploaderId: channel.uploaderId },
-					data: updateData,
-				});
-			}
-
-			const errors: string[] = [];
-			if (needsAvatar && !updateData.avatarPath) {
-				errors.push(
-					`yt-dlp completed but emitted no avatar for ${channel.uploaderId}${
-						files.length > 0
-							? ` (files: ${this.describeFiles(files)})`
-							: " (no files emitted)"
-					}`
-				);
-			}
-			if (needsBanner && !updateData.bannerPath) {
-				errors.push(
-					`yt-dlp completed but emitted no banner for ${channel.uploaderId}${
-						files.length > 0
-							? ` (files: ${this.describeFiles(files)})`
-							: " (no files emitted)"
-					}`
-				);
-			}
+			// Mark checked even if a channel has no banner (or no avatar) on YouTube,
+			// so banner-less channels aren't retried on every run.
+			await this.prisma.channel.update({
+				where: { uploaderId: channel.uploaderId },
+				data: updateData,
+			});
 
 			return {
-				...updateData,
-				error: errors.length > 0 ? errors.join("; ") : undefined,
+				avatarPath: updateData.avatarPath,
+				bannerPath: updateData.bannerPath,
 			};
 		} finally {
 			await rm(tempDir, { recursive: true, force: true });
