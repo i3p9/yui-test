@@ -7,6 +7,14 @@ _Last updated: 2026-12-22_
 
 ## Now
 
+Watch page video-switch crash fix (committed on `missing-info-ux`):
+- [x] Fixed blank screen when switching videos from the watch page (Older/Newer buttons or sidebar videos) in `frontend/src/pages/WatchPage.tsx`:
+  - Root cause: `setVideo(null)` on `videoId` change unmounted `<Plyr />` inside `playerBox` before `plyr.destroy()` could unwrap `<video>` from `.plyr`, causing React to throw `NotFoundError: removeChild`.
+  - Wrapped `<Plyr />` in its own keyed `<div>` (`key="player"` vs `key="skeleton"`) so React always removes a container it owns.
+  - Stopped nulling `video` on video-to-video switch (pauses the outgoing player and updates in place when the next video arrives; clears `video` on fetch error; `saveProgress` uses `video?.videoId` so pausing the outgoing video saves under its own ID).
+- [x] Verified: frontend `tsc -b` clean, backend `tsc --noEmit` clean, 66/66 backend tests passing, headless Chrome checked switching via sidebar, Older, Newer, rapid double-switch, Home -> Back, and 404 -> Back with 0 errors and screenshot checked.
+- [ ] Not verified: live playback audio pause/resume with real playable video files on disk (dev-data sample stream was metadata-only in headless Chrome).
+
 UX polish Pass 1 (committed on `missing-info-ux` as `5b7884b`):
 - [x] Motion tokens, `prefers-reduced-motion`, browser surface polish (`index.css`), animated `Drawer` (with scroll lock + focus trap), viewport-aware animated `Menu`, animated `Toast`, `FadeImg`, `InlineConfirm`, and `ChipRow` / `ScrollShelf` horizontal overflow cues (`ui/index.tsx`).
 - [x] Search UX (clear button, `/` shortcut hint, keyboard scroll-into-view, 16px mobile input) + single-line mobile bottom nav (`Layout.tsx`) + `VideoCard` / `ChannelAvatar` subtle hover & image fade-in.

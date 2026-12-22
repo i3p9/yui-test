@@ -111,8 +111,9 @@ export function WatchPage() {
 
 	useEffect(() => {
 		if (videoId) {
-			// Show loading state immediately on video switch instead of leaving the previous video playing.
-			setVideo(null);
+			// Pause the outgoing video right away, but keep the page in place until the next video loads.
+			playerRef.current?.plyr?.pause?.();
+			startAt.current = null;
 			setError(null);
 			setLoading(true);
 			setShowFullDescription(false);
@@ -144,6 +145,7 @@ export function WatchPage() {
 			setVideo(data);
 		} catch (err) {
 			if (id !== videoReq.current) return;
+			setVideo(null);
 			setError(
 				err instanceof Error ? err.message : "Failed to load video"
 			);
@@ -207,11 +209,12 @@ export function WatchPage() {
 	};
 
 	const saveProgress = async () => {
-		if (!videoId || !playerRef.current?.plyr) return;
+		const id = video?.videoId;
+		if (!id || !playerRef.current?.plyr) return;
 		const player = playerRef.current.plyr;
 		try {
 			await updateWatchProgress(
-				videoId,
+				id,
 				Math.floor(player.currentTime),
 				Math.floor(player.duration || 0)
 			);
@@ -356,10 +359,13 @@ export function WatchPage() {
 				{/* Player: box is sized before the video is known, so no jump */}
 				<div className='watch-column md:px-6 md:pt-4 md:box-content'>
 					<div ref={playerBox} className='watch-player bg-[#000]'>
+						{/* Plyr wraps its <video> inside .plyr, so give it a keyed wrapper React owns. */}
 						{video && source ? (
-							<Plyr ref={playerRef} source={source} options={options} />
+							<div key='player' className='w-full h-full'>
+								<Plyr ref={playerRef} source={source} options={options} />
+							</div>
 						) : (
-							<div className={`w-full h-full ${pulse}`} />
+							<div key='skeleton' className={`w-full h-full ${pulse}`} />
 						)}
 						{sponsorNotice}
 					</div>
