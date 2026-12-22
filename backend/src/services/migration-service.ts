@@ -17,6 +17,7 @@ export class MigrationService {
     try {
       await this.setupFTS5();
       await this.addChannelImageColumns();
+      await this.addMissingInfoStatusColumns();
       await this.setupTranscriptSearch();
       console.log('✅ All migrations completed successfully');
     } catch (error) {
@@ -135,6 +136,23 @@ export class MigrationService {
     }
 
     console.log('✅ channel image columns added');
+  }
+
+  /**
+   * Ensure gone_from_youtube / details_status / art_status exist on older local SQLite DBs.
+   */
+  async addMissingInfoStatusColumns(): Promise<void> {
+    const adds: Array<[string, string, string]> = [
+      ['video', 'gone_from_youtube', 'BOOLEAN NOT NULL DEFAULT false'],
+      ['video', 'details_status', 'TEXT'],
+      ['channel', 'gone_from_youtube', 'BOOLEAN NOT NULL DEFAULT false'],
+      ['channel', 'art_status', 'TEXT'],
+    ];
+    for (const [table, column, def] of adds) {
+      if (!(await this.checkColumnExists(table, column))) {
+        await this.prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ADD COLUMN "${column}" ${def}`);
+      }
+    }
   }
 
   /**

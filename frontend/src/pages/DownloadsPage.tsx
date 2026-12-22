@@ -7,7 +7,7 @@ import type { Library } from '../types';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatBytes, plural, timeAgo } from '../utils/format';
 import { saveText } from '../lib/save-text';
-import { Button, buttonClass, Checkbox, Drawer, ErrorBanner, Field, IconButton, Input, Menu, Notice, Page, PageHeader, ProgressBar,
+import { Button, buttonClass, Checkbox, Drawer, ErrorBanner, Field, IconButton, InlineConfirm, Input, Menu, Notice, Page, PageHeader, ProgressBar,
   Row, Section, Select, StatusBadge } from '../components/ui';
 
 const activeStatuses = ['queued', 'running', 'cancelling'];
@@ -115,6 +115,7 @@ export function DownloadsPage() {
   const [settings, setSettings] = useState<DownloadSettings | null>(null);
   const [activity, setActivity] = useState<RunsResponse | null>(null), [page, setPage] = useState(1);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [link, setLink] = useState(''), [linkError, setLinkError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null), [busy, setBusy] = useState(false);
 
@@ -194,6 +195,16 @@ export function DownloadsPage() {
       <Section title="Sources">
         {!sources.length && <p className="px-4 py-4 text-sm text-zinc-500">Paste a link above to add a channel or playlist.</p>}
         {sources.map(source => {
+          if (removingId === source.id) {
+            return <InlineConfirm
+              key={source.id}
+              message={<>Remove <span className="font-medium text-white">{source.name}</span>? Downloaded videos stay.</>}
+              confirmLabel="Remove"
+              busy={busy}
+              onConfirm={async () => { if (await act(() => downloads.removeSource(source.id))) setRemovingId(null); }}
+              onCancel={() => setRemovingId(null)}
+            />;
+          }
           const last = lastRunText(source.lastRun);
           const detail = [kindLabel[source.kind], qualityLabel[source.quality], source.uploadedAfter && `since ${source.uploadedAfter}`,
             libraries.length > 1 && libraries.find(l => l.path === source.libraryPath)?.name].filter(Boolean).join(' · ');
@@ -206,7 +217,7 @@ export function DownloadsPage() {
             <Menu label={`${source.name} options`} items={[
               { label: 'Edit', onSelect: () => setPanel({ type: 'source', initial: { ...sourceInput(source), id: source.id } }) },
               { label: source.enabled ? 'Pause schedule' : 'Resume schedule', onSelect: () => act(() => downloads.saveSource({ ...sourceInput(source), enabled: !source.enabled }, source.id)) },
-              { label: 'Remove', danger: true, onSelect: () => confirm(`Remove ${source.name}? Downloaded videos stay.`) && act(() => downloads.removeSource(source.id)) },
+              { label: 'Remove', danger: true, onSelect: () => setRemovingId(source.id) },
             ]} />
           </Row>;
         })}

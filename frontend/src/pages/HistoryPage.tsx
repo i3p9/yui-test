@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { clearWatchProgress, getHistory } from '../lib/api'
 import { VideoGrid, FeedFooter } from '../components/VideoGrid'
 import type { VideoCardData } from '../components/VideoCard'
-import { Page, PageHeader, ErrorBanner, EmptyState, Input } from '../components/ui'
+import { Page, PageHeader, ErrorBanner, EmptyState, Input, Toast } from '../components/ui'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -17,6 +17,11 @@ export function HistoryPage() {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const request = useRef(0)
+
+  // Removal waits 5 seconds before deleting so it can be undone, matching Continue watching.
+  const [removed, setRemoved] = useState<{ item: VideoCardData; index: number } | null>(null)
+  const removeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const commitRemove = useRef<() => void>(() => {})
 
   useEffect(() => {
     const t = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 300)
@@ -43,23 +48,45 @@ export function HistoryPage() {
   const sentinelRef = useInfiniteScroll(() => setPage((p) => p + 1), !loading && hasMore)
 
   const remove = (videoId: string) => {
+    commitRemove.current()
+    const index = videos.findIndex((v) => v.videoId === videoId)
+    if (index === -1) return
+    const item = videos[index]
     setVideos((prev) => prev.filter((v) => v.videoId !== videoId))
-    void clearWatchProgress(videoId).catch(() => {})
+    setRemoved({ item, index })
+    commitRemove.current = () => {
+      clearTimeout(removeTimer.current)
+      commitRemove.current = () => {}
+      setRemoved(null)
+      void clearWatchProgress(item.videoId).catch(() => {})
+    }
+    removeTimer.current = setTimeout(() => commitRemove.current(), 5000)
   }
+
+  const undoRemove = () => {
+    if (!removed) return
+    clearTimeout(removeTimer.current)
+    commitRemove.current = () => {}
+    setVideos((prev) => [...prev.slice(0, removed.index), removed.item, ...prev.slice(removed.index)])
+    setRemoved(null)
+  }
+
+  useEffect(() => () => commitRemove.current(), [])
 
   return (
     <Page>
       <PageHeader title="History"
         actions={<Input type="search" placeholder="Search watch history" aria-label="Search watch history"
-          value={query} onChange={(e) => setQuery(e.target.value)} className="w-64" />} />
+          value={query} onChange={(e) => setQuery(e.target.value)} className="w-full sm:w-64" />} />
       {error ? (
         <ErrorBanner onRetry={loadVideos}>{error}</ErrorBanner>
       ) : (
-        <VideoGrid videos={videos} loading={loading} onRemove={remove}
+        <VideoGrid videos={videos} loading={loading} refreshing={loading && page === 1 && videos.length > 0} onRemove={remove}
           empty={<EmptyState title={search ? 'No matches in your watch history' : 'Nothing watched yet'} />} />
       )}
+      {removed && <Toast action={{ label: 'Undo', onClick: undoRemove }}>Removed from watch history</Toast>}
       <div ref={sentinelRef} />
-      <FeedFooter loading={loading} count={videos.length} />
+      <FeedFooter loading={loading && page > 1} count={videos.length} />
     </Page>
   )
 }

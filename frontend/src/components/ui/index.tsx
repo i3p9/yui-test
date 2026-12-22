@@ -1,7 +1,7 @@
 // Small shared UI pieces. Quiet and square: 1px hairlines, sentence case, one
 // accent for the primary action and progress. See Conventions in docs/development.md.
-import type { ButtonHTMLAttributes, ComponentPropsWithRef, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode, SelectHTMLAttributes } from 'react'
-import { cloneElement, forwardRef, isValidElement, useEffect, useId, useRef, useState } from 'react'
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, ImgHTMLAttributes, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode, SelectHTMLAttributes } from 'react'
+import { cloneElement, forwardRef, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -31,24 +31,110 @@ export function PageHeader({ title, meta, actions, icon }: {
   )
 }
 
+/** Image that fades in gently once decoded; cached images show immediately without flashing. */
+export function FadeImg({ className, onLoad, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
+  const ref = useRef<HTMLImageElement>(null)
+  const [loaded, setLoaded] = useState(false)
+  useLayoutEffect(() => {
+    setLoaded(!!(ref.current?.complete && ref.current.naturalWidth > 0))
+  }, [props.src])
+  return (
+    <img
+      ref={ref}
+      {...props}
+      onLoad={(e) => { setLoaded(true); onLoad?.(e) }}
+      className={cx('transition-opacity duration-200', loaded ? 'opacity-100' : 'opacity-0', className)}
+    />
+  )
+}
+
+/** Tracks horizontal overflow on a scrollable strip so edge fades and desktop scroll arrows appear only when needed. */
+export function useHorizontalScroll(deps?: unknown) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const left = el.scrollLeft > 4
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+  }, [])
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    measure()
+    el.addEventListener('scroll', measure, { passive: true })
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => { el.removeEventListener('scroll', measure); ro.disconnect() }
+  }, [measure, deps])
+
+  const scrollBy = useCallback((dir: -1 | 1) => {
+    const el = ref.current
+    if (!el) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollBy({ left: dir * Math.max(200, el.clientWidth * 0.72), behavior: reduced ? 'auto' : 'smooth' })
+  }, [])
+
+  return { ref, ...edges, scrollBy }
+}
+
+function ScrollEdgeButton({ dir, onClick, label: text }: { dir: -1 | 1; onClick: () => void; label: string }) {
+  return (
+    <div className={cx(
+      'pointer-events-none absolute inset-y-0 z-10 flex items-center',
+      dir === -1 ? 'left-0 bg-gradient-to-r from-black via-black/85 to-transparent pr-5 pl-1 md:pl-2'
+        : 'right-0 bg-gradient-to-l from-black via-black/85 to-transparent pl-5 pr-1 md:pr-2'
+    )}>
+      <button type="button" onClick={onClick} aria-label={text}
+        className="pointer-events-auto hidden h-8 w-8 items-center justify-center border border-zinc-800 bg-zinc-950/95 text-zinc-300 transition duration-150 hover:border-zinc-600 hover:bg-zinc-900 hover:text-white active:scale-95 md:inline-flex">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+          <path d={dir === -1 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
 /** A filter or view switch, like YouTube's chips. Several sit in a ChipRow. */
 export function Chip({ active, size = 'md', className, children, ...props }:
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & { active: boolean; size?: 'sm' | 'md' }) {
   return (
     <button type="button" aria-pressed={active} {...props}
-      className={cx('flex-shrink-0 whitespace-nowrap px-3 text-sm font-medium transition-colors', size === 'sm' ? 'h-7' : 'h-8',
+      className={cx('flex-shrink-0 whitespace-nowrap px-3 text-sm font-medium transition duration-150 active:scale-[0.98]', size === 'sm' ? 'h-7' : 'h-8',
         active ? 'bg-white text-black' : 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700', className)}>
       {children}
     </button>
   )
 }
 
-/** One scrolling line of chips that runs edge to edge on small screens. */
+/** One scrolling line of chips that runs edge to edge on small screens, with overflow cues. */
 export function ChipRow({ label: text, children, className }: { label: string; children: ReactNode; className?: string }) {
+  const { ref, left, right, scrollBy } = useHorizontalScroll(children)
   return (
-    <div role="group" aria-label={text}
-      className={cx('-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:-mx-6 md:px-6 [scrollbar-width:none]', className)}>
-      {children}
+    <div className={cx('relative -mx-4 md:-mx-6', className)}>
+      {left && <ScrollEdgeButton dir={-1} onClick={() => scrollBy(-1)} label={`Scroll ${text.toLowerCase()} left`} />}
+      <div ref={ref} role="group" aria-label={text}
+        className="flex gap-2 overflow-x-auto px-4 md:px-6 [scrollbar-width:none]">
+        {children}
+      </div>
+      {right && <ScrollEdgeButton dir={1} onClick={() => scrollBy(1)} label={`Scroll ${text.toLowerCase()} right`} />}
+    </div>
+  )
+}
+
+/** Horizontal shelf for cards (e.g. Continue watching) with subtle overflow fades and desktop arrows. */
+export function ScrollShelf({ children, className, label: text = 'Shelf' }: { children: ReactNode; className?: string; label?: string }) {
+  const { ref, left, right, scrollBy } = useHorizontalScroll(children)
+  return (
+    <div className={cx('relative -mx-4 md:-mx-6', className)}>
+      {left && <ScrollEdgeButton dir={-1} onClick={() => scrollBy(-1)} label={`Scroll ${text.toLowerCase()} left`} />}
+      <div ref={ref} className="flex gap-4 overflow-x-auto px-4 pb-2 md:px-6 [scrollbar-width:none]">
+        {children}
+      </div>
+      {right && <ScrollEdgeButton dir={1} onClick={() => scrollBy(1)} label={`Scroll ${text.toLowerCase()} right`} />}
     </div>
   )
 }
@@ -56,9 +142,9 @@ export function ChipRow({ label: text, children, className }: { label: string; c
 /** A short message at the bottom of the screen, above the phone tab bar, with one action. */
 export function Toast({ children, action }: { children: ReactNode; action?: { label: string; onClick: () => void } }) {
   return (
-    <div role="status" className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-sm items-center justify-between gap-4 bg-zinc-100 px-4 py-3 text-sm text-black shadow-lg shadow-black/40 md:bottom-6">
+    <div role="status" className="yui-toast-in fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-sm items-center justify-between gap-4 border border-zinc-700/20 bg-zinc-100 px-4 py-3 text-sm text-black shadow-lg shadow-black/40 md:bottom-6">
       <span>{children}</span>
-      {action && <button type="button" onClick={action.onClick} className="font-semibold text-accent hover:underline">{action.label}</button>}
+      {action && <button type="button" onClick={action.onClick} className="font-semibold text-accent hover:underline active:opacity-80">{action.label}</button>}
     </div>
   )
 }
@@ -107,7 +193,7 @@ const buttonVariants = {
 }
 
 export function Button({ variant = 'secondary', size = 'md', className, type = 'button', ...props }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof buttonVariants; size?: 'md' | 'sm' }) {
+  ComponentPropsWithRef<'button'> & { variant?: keyof typeof buttonVariants; size?: 'md' | 'sm' }) {
   return (
     <button type={type} {...props} className={cx(buttonClass(variant, size), className)} />
   )
@@ -115,7 +201,7 @@ export function Button({ variant = 'secondary', size = 'md', className, type = '
 
 /** Button looks, for a link that acts like one. */
 export const buttonClass = (variant: keyof typeof buttonVariants = 'secondary', size: 'md' | 'sm' = 'md') => cx(
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap border text-[13px] font-medium transition',
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap border text-[13px] font-medium transition duration-150 active:scale-[0.98]',
   'disabled:pointer-events-none disabled:opacity-50',
   size === 'sm' ? 'h-7 px-2' : 'h-8 px-3',
   buttonVariants[variant])
@@ -123,11 +209,11 @@ export const buttonClass = (variant: keyof typeof buttonVariants = 'secondary', 
 /** Square icon-only button. Always pass aria-label. */
 export function IconButton({ className, ...props }: ComponentPropsWithRef<'button'>) {
   return <button type="button" {...props} className={cx(
-    'inline-flex h-8 w-8 flex-shrink-0 items-center justify-center text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-white disabled:pointer-events-none disabled:opacity-40 [&>svg]:h-[18px] [&>svg]:w-[18px]',
+    'inline-flex h-8 w-8 flex-shrink-0 items-center justify-center text-zinc-400 transition duration-150 hover:bg-zinc-900 hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-40 [&>svg]:h-[18px] [&>svg]:w-[18px]',
     className)} />
 }
 
-const control = 'w-full min-w-0 border border-zinc-700 bg-black px-2.5 text-sm text-white placeholder-zinc-500 transition-colors hover:border-zinc-600 focus:border-accent focus:outline-none disabled:opacity-50'
+const control = 'w-full min-w-0 border border-zinc-700 bg-black px-2.5 text-base sm:text-sm text-white placeholder-zinc-500 transition-colors duration-150 hover:border-zinc-600 focus:border-accent focus:outline-none disabled:opacity-50'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
@@ -165,6 +251,7 @@ export function Menu({ label: text, items, className, icon, active, buttonClassN
   items: ({ label: ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean } | false | null | undefined)[]
 }) {
   const [open, setOpen] = useState(false)
+  const [openUp, setOpenUp] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   // Keyboard like a native menu: focus goes in, arrows move, Escape returns to the button.
@@ -185,23 +272,58 @@ export function Menu({ label: text, items, className, icon, active, buttonClassN
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
   }, [open])
+  const toggle = () => {
+    if (!open && button.current) {
+      const rect = button.current.getBoundingClientRect()
+      const spaceBelow = window.innerHeight - rect.bottom
+      setOpenUp(spaceBelow < 180 && rect.top > spaceBelow)
+    }
+    setOpen((o) => !o)
+  }
   return (
     <div ref={box} className={cx('relative', className)}>
-      <IconButton ref={button} aria-label={text} title={text} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+      <IconButton ref={button} aria-label={text} title={text} aria-haspopup="menu" aria-expanded={open} onClick={toggle}
         className={cx(active && 'bg-zinc-900 text-white', buttonClassName)}>
         {icon ?? <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>}
       </IconButton>
       {open && (
-        <div role="menu" onKeyDown={onMenuKey} className="absolute right-0 top-full z-40 mt-1 min-w-44 border border-zinc-700 bg-zinc-900 py-1 shadow-xl shadow-black/50">
+        <div role="menu" onKeyDown={onMenuKey}
+          className={cx(
+            'absolute right-0 z-40 min-w-44 border border-zinc-700 bg-zinc-900 py-1 shadow-xl shadow-black/50',
+            openUp ? 'bottom-full mb-1 yui-menu-in-up' : 'top-full mt-1 yui-menu-in',
+          )}>
           {items.filter(Boolean).map((item, i) => item && (
             <button key={i} role="menuitem" type="button" tabIndex={-1} disabled={item.disabled}
               onClick={() => { setOpen(false); item.onSelect() }}
-              className={cx('block w-full px-3 py-2 text-left text-sm hover:bg-zinc-800 disabled:opacity-40', item.danger ? 'text-red-400' : 'text-zinc-200')}>
+              className={cx('block w-full px-3 py-2 text-left text-sm transition-colors duration-100 hover:bg-zinc-800 active:bg-zinc-700/80 disabled:opacity-40', item.danger ? 'text-red-400' : 'text-zinc-200')}>
               {item.label}
             </button>
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Quiet inline confirmation replacing browser window.confirm() for destructive row actions. */
+export function InlineConfirm({ message, confirmLabel = 'Remove', busy, onConfirm, onCancel }: {
+  message: ReactNode; confirmLabel?: string; busy?: boolean; onConfirm: () => void; onCancel: () => void
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    cancelRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onCancel])
+  return (
+    <div role="alertdialog" aria-label="Confirm action"
+      className="yui-expand-in flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-zinc-900/70 px-4 py-2.5 text-sm">
+      <span className="min-w-[min(12rem,100%)] flex-1 text-zinc-200">{message}</span>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="danger" disabled={busy} onClick={onConfirm}>{confirmLabel}</Button>
+        <Button ref={cancelRef} size="sm" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
+      </div>
     </div>
   )
 }
@@ -261,28 +383,61 @@ export function Spinner({ label: text, className }: { label?: string; className?
 
 // ─── Panels ──────────────────────────────────────────────────────────────────
 
-/** Right-hand side panel. Escape or the backdrop closes it; focus returns to the opener. */
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+
+/** Right-hand side panel. Locks page scroll, traps Tab focus, animates enter/exit, returns focus to the opener. */
 export function Drawer({ title, onClose, children, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
+  const [closing, setClosing] = useState(false)
+  const closingRef = useRef(false)
   const close = useRef(onClose)
   close.current = onClose
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    setClosing(true)
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    closeTimer.current = setTimeout(() => close.current(), reduced ? 90 : 140)
+  }, [])
+
   // Read during the first render: an autoFocus field inside would otherwise take focus first.
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     if (!panel.current?.contains(document.activeElement)) panel.current?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current() }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); requestClose(); return }
+      if (e.key !== 'Tab' || !panel.current) return
+      const focusables = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null)
+      if (!focusables.length) { e.preventDefault(); panel.current.focus(); return }
+      const first = focusables[0], last = focusables[focusables.length - 1]
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) {
+        e.preventDefault(); last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus()
+      }
+    }
     document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('keydown', onKey); opener?.focus?.() }
-  }, [opener])
+    return () => {
+      clearTimeout(closeTimer.current)
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey)
+      opener?.focus?.()
+    }
+  }, [opener, requestClose])
+
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
-      <div className="absolute inset-0 bg-[#000]/60" onClick={onClose} aria-hidden="true" />
+      <div className={cx('absolute inset-0 bg-[#000]/60', closing ? 'yui-backdrop-out' : 'yui-backdrop-in')} onClick={requestClose} aria-hidden="true" />
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className={cx('relative flex h-full w-full flex-col border-l border-zinc-800 bg-zinc-950 focus:outline-none', wide ? 'max-w-3xl' : 'max-w-md')}>
+        className={cx('relative flex h-full w-full flex-col border-l border-zinc-800 bg-zinc-950 focus:outline-none', wide ? 'max-w-3xl' : 'max-w-md', closing ? 'yui-drawer-out' : 'yui-drawer-in')}>
         <div className="flex items-center justify-between gap-2 border-b border-zinc-800 py-2 pl-4 pr-2">
           <h2 id={titleId} className="text-base font-semibold">{title}</h2>
-          <IconButton onClick={onClose} aria-label="Close">
+          <IconButton onClick={requestClose} aria-label="Close">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </IconButton>
         </div>

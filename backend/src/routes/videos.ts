@@ -5,7 +5,7 @@
 import { LikedVideoOrderService } from '../services/liked-video-order-service.js';
 import { FastifyPluginAsync } from 'fastify';
 import { getPrismaClient } from '../lib/database.js';
-import { commentStatus, missingComments, readComments } from '../services/comments.js';
+import { clearSkippedComments, commentStatus, missingComments, readComments } from '../services/comments.js';
 import { commentFetcher } from '../services/comment-fetcher.js';
 import { readChapters } from '../services/chapters.js';
 import { getSegments } from '../services/sponsorblock.js';
@@ -121,6 +121,12 @@ const videoRoutes: FastifyPluginAsync = async (fastify) => {
     return { started: true };
   });
   fastify.post('/comments/stop', async () => { commentFetcher.stop(); return { stopping: true }; });
+  fastify.post('/comments/retry', async (_request, reply) => {
+    if (commentFetcher.state.running) return reply.code(409).send({ error: 'Already fetching comments' });
+    const cleared = await clearSkippedComments(['age', 'failed']);
+    commentFetcher.clearErrors();
+    return { cleared };
+  });
 
   // GET /api/videos/:id/comments - Comments saved in the video's info.json, if any
   fastify.get('/:id/comments', async (request, reply) => {

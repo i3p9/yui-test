@@ -47,26 +47,28 @@ skipped, so repeat scans are fast.
 
 Videos without a subtitle file can get YouTube's captions from Manage → Missing info →
 Transcripts. They're saved in `data/transcripts/`, never next to the media, which may be
-read-only. Videos YouTube has no captions for are remembered and not asked for again.
-If YouTube refuses the server, fetch them on another machine: **Save list for yt-dlp** saves the
-missing videos for `yt-dlp -a`, and `<id>.en-orig.vtt` (or `.en.vtt`) files copied into `data/transcripts/` are
-imported on the next Fetch without asking YouTube. Age-restricted videos need YouTube cookies
-(Manage → YouTube cookies); without them they're skipped and tried again next time.
+read-only. Videos YouTube has no captions for (or that are gone from YouTube) are remembered
+and not asked for again. If YouTube refuses the server, expand the row's details and use
+**Save list for yt-dlp** for `yt-dlp -a`; `<id>.en-orig.vtt` (or `.en.vtt`) files copied into
+`data/transcripts/` are imported on the next Fetch without asking YouTube. Age-restricted videos
+are skipped until YouTube cookies are added (Manage → YouTube cookies), which clears them to try
+again, or you can reset skipped items from the row's details.
 
 Comments. yt-dlp's `--write-comments` puts them in the video's `.info.json`; the watch page reads
 them from there when it opens (`GET /api/videos/:id/comments`), so nothing is stored or scanned.
 For your own scripts: `--write-comments --extractor-args "youtube:max_comments=200,100,100,5;comment_sort=top"`.
-Videos saved without them: Manage → Missing info → Comments → **Fetch from YouTube** does it on
-the server, one video about every 30 seconds, and stops if YouTube keeps refusing. To do it elsewhere,
-**Save list for yt-dlp**, then run
+Videos saved without them: Manage → Missing info → Comments → **Fetch** does it on the server,
+one video about every 30 seconds, and stops if YouTube keeps refusing. To do it elsewhere, expand
+the row's details and use **Save list for yt-dlp**, then run
 `yt-dlp --skip-download --no-write-info-json --write-comments --print-to-file "%(comments)j" "%(id)s.json" -a missing-comments.txt`
 (with the extractor args above) and copy the `<id>.json` files into `data/comments/`. They're read
 when the info.json beside the video has no comments; a file is never asked for again.
 
-Videos still without text can be transcribed on the server with whisper.cpp (Manage →
-Missing info → Transcribe the rest). The image includes the program; the English model
-(about 60 MB) is downloaded into `data/whisper/` on the first run. It works through one
-video at a time at low priority. For local development, `brew install whisper-cpp`.
+Videos still without text can be transcribed on the server with whisper.cpp from Manage →
+Missing info → Transcripts (shown as the primary action once captions are fetched, or inside the
+row's details). The image includes the program; the English model (about 60 MB) is downloaded into
+`data/whisper/` on the first run. It works through one video at a time at low priority. For local
+development, `brew install whisper-cpp`.
 
 ## Database
 

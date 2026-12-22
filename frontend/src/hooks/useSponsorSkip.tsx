@@ -52,9 +52,9 @@ export function useSponsorSkip(videoId: string | undefined, box: RefObject<HTMLE
 		setSkipped(null);
 	};
 	return createPortal(
-		<div className='absolute bottom-13 sm:bottom-16 left-3 z-10 flex items-center gap-3 rounded bg-[#000]/80 px-3 py-1.5 text-sm text-[#fff]'>
+		<div role='status' className='yui-toast-in absolute bottom-13 sm:bottom-16 left-3 z-10 flex items-center gap-3 border border-zinc-700/80 bg-[#000]/85 px-3 py-1.5 text-sm text-[#fff]'>
 			Skipped {skipped.category}
-			<button type='button' onClick={undo} className='font-medium text-[#fff]/75 hover:text-[#fff]'>Undo</button>
+			<button type='button' onClick={undo} className='font-medium text-[#fff]/80 transition-colors hover:text-[#fff]'>Undo</button>
 		</div>,
 		target,
 	);

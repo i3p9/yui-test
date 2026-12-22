@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getChannelAvatarUrl } from '../lib/api'
 import { plural } from '../utils/format'
+import { FadeImg } from './ui'
 
 const PersonIcon = ({ className }: { className?: string }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -15,7 +16,7 @@ export function ChannelAvatar({ channelId, hasImage = true, className }: { chann
   return (
     <div className={`flex flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-zinc-800 ${className}`}>
       {hasImage && !failed
-        ? <img src={getChannelAvatarUrl(channelId)} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+        ? <FadeImg src={getChannelAvatarUrl(channelId)} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />
         : <PersonIcon className="h-2/3 w-2/3 text-zinc-600" />}
     </div>
   )
@@ -31,5 +32,16 @@ export function ChannelCard({ channel }: {
       <h3 className="mt-3 line-clamp-2 text-sm font-medium leading-snug group-hover:text-zinc-300">{channel.name}</h3>
       <p className="mt-0.5 text-xs text-zinc-500 tabular-nums">{plural(channel.videoCount, 'video')}</p>
     </Link>
+  )
+}
+
+/** Placeholder matching the footprint of a ChannelCard. */
+export function ChannelCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col items-center px-2 py-3">
+      <div className="h-24 w-24 animate-pulse rounded-full bg-zinc-900 md:h-28 md:w-28" />
+      <div className="mt-3 h-3.5 w-24 animate-pulse bg-zinc-900" />
+      <div className="mt-1.5 h-3 w-14 animate-pulse bg-zinc-900" />
+    </div>
   )
 }

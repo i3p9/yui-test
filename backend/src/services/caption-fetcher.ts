@@ -14,19 +14,13 @@ import { join } from "path";
 import { getPrismaClient } from "../lib/database.js";
 import { downloadsDir, transcriptsDir } from "../lib/paths.js";
 import { chunkLines, parseSubtitles } from "../lib/subtitles.js";
+import { AGE, classifyYtDlpError, compactYtDlpError, GONE, LIMITED, RATE_LIMIT_MESSAGE } from "../lib/youtube-errors.js";
 import { runYtDlp, type ProcessResult } from "./yt-dlp-runner.js";
 
-// Captions will never come for these; record that so they aren't asked for again.
-export const GONE =
-	/video unavailable|private video|has been removed|members-only|account .* terminated|not available in your country|no longer available|this channel does not exist/i;
+export { AGE, GONE, LIMITED };
 // Uploaded captions first, then YouTube's own speech captions (en-orig). "en" is uploaded or
 // a translation of the auto captions; YouTube has refused translations since Dec 2026.
 const CAPTION_LANGS = ["en-orig", "en-US", "en-GB", "en"];
-// Checked before GONE: YouTube's rate limit also says "Video unavailable".
-export const LIMITED =
-	/http error 429|too many requests|not a bot|rate.?limit/i;
-// Needs a signed-in, age-verified account: not a refusal, so no waiting. Tried again next run.
-export const AGE = /confirm your age|age.?restricted|inappropriate for some users/i;
 
 export interface CaptionFetchState {
 	running: boolean;
@@ -37,6 +31,7 @@ export interface CaptionFetchState {
 	/** e.g. waiting out a YouTube limit */
 	note?: string;
 	error?: string;
+	recentErrors?: Array<{ id: string; reason: string }>;
 }
 
 class CaptionFetcher {
@@ -51,7 +46,7 @@ class CaptionFetcher {
 	start(): boolean {
 		if (this.state.running) return false;
 		this.stopper = new AbortController();
-		this.state = { running: true, total: 0, done: 0, found: 0 };
+		this.state = { running: true, total: 0, done: 0, found: 0, recentErrors: [] };
 		void this.run(this.stopper.signal)
 			.catch((error) => {
 				this.state.error =
@@ -63,6 +58,10 @@ class CaptionFetcher {
 				this.stopper = null;
 			});
 		return true;
+	}
+
+	clearErrors(): void {
+		this.state = { ...this.state, error: undefined, recentErrors: [] };
 	}
 
 	stop(): void {
@@ -201,36 +200,53 @@ class CaptionFetcher {
 				console.log(
 					`Captions for ${videoId}: found (${best.slice(videoId.length + 1, -4)})`,
 				);
-			} else if (!result!.error || (GONE.test(result!.error) && !LIMITED.test(result!.error))) {
+			} else if (!result!.error) {
 				await saveTranscript(
 					videoId,
-					{
-						source: "none",
-						language: null,
-						path: "",
-						fileSize: null,
-					},
+					{ source: "none", language: null, path: "", fileSize: null },
 					[],
 				);
 				failedInARow = 0;
 				console.log(`Captions for ${videoId}: none on YouTube`);
-			} else if (AGE.test(result!.error)) {
-				console.log(
-					`Captions for ${videoId}: skipped, age-restricted (needs cookies from a signed-in account)`,
-				);
 			} else {
-				const reason =
-					result!.error.trim().split("\n").pop()?.slice(0, 200) ||
-					"yt-dlp failed";
-				console.warn(`Captions for ${videoId}: skipped, ${reason}`);
-				// Skipped, so it's tried again next time. Several in a row means YouTube
-				// is refusing everything for now.
-				if (++failedInARow >= 3) {
-					this.state.error = LIMITED.test(result!.error)
-						? "YouTube is limiting requests. Try again later, or add YouTube cookies in Manage."
-						: reason;
-					console.warn(`Captions: stopped, ${this.state.error}`);
-					return;
+				const kind = classifyYtDlpError(result!.error);
+				const reason = compactYtDlpError(result!.error);
+				if (kind === "gone") {
+					await prisma.video.update({ where: { videoId }, data: { goneFromYoutube: true } }).catch(() => {});
+					await saveTranscript(
+						videoId,
+						{ source: "none", language: null, path: "", fileSize: null },
+						[],
+					);
+					failedInARow = 0;
+					console.log(`Captions for ${videoId}: gone from YouTube`);
+				} else if (kind === "age") {
+					await saveTranscript(
+						videoId,
+						{ source: "age", language: null, path: "", fileSize: null },
+						[],
+					);
+					console.log(`Captions for ${videoId}: skipped, age-restricted`);
+				} else if (kind === "limited") {
+					console.warn(`Captions for ${videoId}: rate-limited, ${reason}`);
+					if (++failedInARow >= 3) {
+						this.state.error = RATE_LIMIT_MESSAGE;
+						console.warn(`Captions: stopped, ${this.state.error}`);
+						return;
+					}
+				} else {
+					console.warn(`Captions for ${videoId}: failed, ${reason}`);
+					this.state.recentErrors = [...(this.state.recentErrors ?? []), { id: videoId, reason }].slice(-10);
+					if (++failedInARow >= 3) {
+						this.state.error = reason;
+						console.warn(`Captions: stopped, ${this.state.error}`);
+						return;
+					}
+					await saveTranscript(
+						videoId,
+						{ source: "failed", language: null, path: "", fileSize: null },
+						[],
+					);
 				}
 			}
 			this.state.done++;
@@ -280,11 +296,12 @@ export async function saveTranscript(
 
 export const captionFetcher = new CaptionFetcher();
 
-/** Videos with neither a subtitle file nor a transcript yet, newest first. */
+/** Videos with neither a subtitle file nor a transcript yet (and still on YouTube), newest first. */
 export function missingVideos() {
 	return getPrismaClient().video.findMany({
 		where: {
 			missingOnDisk: false,
+			goneFromYoutube: false,
 			transcript: null,
 			subtitles: { none: {} },
 		},
@@ -293,10 +310,10 @@ export function missingVideos() {
 	});
 }
 
-/** How many videos have searchable text, how many YouTube had nothing for, and how many are left to try. */
+/** How many videos have searchable text, how many YouTube had nothing for, how many were skipped, and how many are left. */
 export async function transcriptStatus() {
 	const prisma = getPrismaClient();
-	const [videos, withText, none, untried] = await Promise.all([
+	const [videos, withText, none, gone, ageRestricted, failed, untried] = await Promise.all([
 		prisma.video.count({ where: { missingOnDisk: false } }),
 		prisma.transcript.count({
 			where: {
@@ -305,11 +322,21 @@ export async function transcriptStatus() {
 			},
 		}),
 		prisma.transcript.count({
-			where: { source: "none", video: { missingOnDisk: false } },
+			where: { source: "none", video: { missingOnDisk: false, goneFromYoutube: false } },
+		}),
+		prisma.video.count({
+			where: { missingOnDisk: false, goneFromYoutube: true },
+		}),
+		prisma.transcript.count({
+			where: { source: "age", video: { missingOnDisk: false, goneFromYoutube: false } },
+		}),
+		prisma.transcript.count({
+			where: { source: "failed", video: { missingOnDisk: false, goneFromYoutube: false } },
 		}),
 		prisma.video.count({
 			where: {
 				missingOnDisk: false,
+				goneFromYoutube: false,
 				transcript: null,
 				subtitles: { none: {} },
 			},
@@ -319,6 +346,9 @@ export async function transcriptStatus() {
 		videos,
 		withText,
 		none,
+		gone,
+		ageRestricted,
+		failed,
 		untried,
 		fetch: captionFetcher.state,
 	};

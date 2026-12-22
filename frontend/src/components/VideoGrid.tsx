@@ -1,18 +1,22 @@
 import { VideoCard, VideoCardSkeleton, type VideoCardData } from './VideoCard'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { EmptyState, Spinner } from './ui'
-import { getProgressFor } from '../lib/api'
+import { EmptyState, Spinner, Toast, cx } from './ui'
+import { clearWatchProgress, getProgressFor, markWatched } from '../lib/api'
 
 interface VideoGridProps {
   videos: VideoCardData[]
   hideChannel?: boolean
   /** First load: show placeholder cards instead of the empty state. */
   loading?: boolean
+  /** Replacing the current list (e.g. changing filter/sort): dim smoothly instead of flashing skeletons. */
+  refreshing?: boolean
   /** Replaces the default "No videos" state. */
   empty?: ReactNode
   /** History page: each card's menu removes it from watch history. */
   onRemove?: (videoId: string) => void
+  /** Optional hook when watched state is toggled from a card menu (returns true if caller shows its own toast). */
+  onWatchedChange?: (video: VideoCardData, watched: boolean) => boolean | void
 }
 
 export const gridClass = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
@@ -31,8 +35,31 @@ function useProgress(videos: VideoCardData[]) {
   return [progress, setProgress] as const
 }
 
-export function VideoGrid({ videos, hideChannel, loading, empty, onRemove }: VideoGridProps) {
+export function VideoGrid({ videos, hideChannel, loading, refreshing, empty, onRemove, onWatchedChange }: VideoGridProps) {
   const [progress, setProgress] = useProgress(videos)
+  const [notice, setNotice] = useState<{ videoId: string; prev: number; watched: boolean } | null>(null)
+  const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(noticeTimer.current), [])
+
+  const handleProgress = (video: VideoCardData, percent: number) => {
+    const prev = progress[video.videoId] ?? 0
+    setProgress((p) => ({ ...p, [video.videoId]: percent }))
+    const watched = percent === 100
+    if (onWatchedChange?.(video, watched)) return
+    clearTimeout(noticeTimer.current)
+    setNotice({ videoId: video.videoId, prev, watched })
+    noticeTimer.current = setTimeout(() => setNotice(null), 4000)
+  }
+
+  const undoNotice = () => {
+    if (!notice) return
+    clearTimeout(noticeTimer.current)
+    const { videoId, prev, watched } = notice
+    setProgress((p) => ({ ...p, [videoId]: prev }))
+    setNotice(null)
+    void (watched ? clearWatchProgress(videoId) : markWatched(videoId)).catch(() => {})
+  }
+
   if (loading && videos.length === 0) {
     return <div className={gridClass}>{Array.from({ length: 12 }, (_, i) => <VideoCardSkeleton key={i} />)}</div>
   }
@@ -48,13 +75,20 @@ export function VideoGrid({ videos, hideChannel, loading, empty, onRemove }: Vid
     )
   }
   return (
-    <div className={gridClass}>
-      {videos.map((video) => (
-        <VideoCard key={video.videoId} video={video} progress={progress[video.videoId]} hideChannel={hideChannel}
-          onProgressChange={(percent) => setProgress((p) => ({ ...p, [video.videoId]: percent }))}
-          onRemove={onRemove && (() => onRemove(video.videoId))} />
-      ))}
-    </div>
+    <>
+      <div className={cx(gridClass, 'transition-opacity duration-150', refreshing && 'pointer-events-none opacity-55')}>
+        {videos.map((video) => (
+          <VideoCard key={video.videoId} video={video} progress={progress[video.videoId]} hideChannel={hideChannel}
+            onProgressChange={(percent) => handleProgress(video, percent)}
+            onRemove={onRemove && (() => onRemove(video.videoId))} />
+        ))}
+      </div>
+      {notice && (
+        <Toast action={{ label: 'Undo', onClick: undoNotice }}>
+          {notice.watched ? 'Marked as watched' : 'Marked as unwatched'}
+        </Toast>
+      )}
+    </>
   )
 }
 

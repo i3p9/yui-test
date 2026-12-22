@@ -1,15 +1,24 @@
 // Fetches comments for videos saved without them, into data/comments/<id>.json (see comments.ts).
 // The same as the yt-dlp backfill command in docs/development.md, one video at a time, newest first.
 import { existsSync } from "fs";
-import { mkdir, rename, rm, writeFile } from "fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "fs/promises";
 import { join } from "path";
+import { getPrismaClient } from "../lib/database.js";
 import { commentsDir } from "../lib/paths.js";
-import { AGE, GONE, LIMITED } from "./caption-fetcher.js";
+import { classifyYtDlpError, compactYtDlpError, LIMITED, RATE_LIMIT_MESSAGE } from "../lib/youtube-errors.js";
 import { forgetCommentStatus, missingComments } from "./comments.js";
 import { cookieFile } from "./download-storage.js";
 import { runYtDlp, type ProcessResult } from "./yt-dlp-runner.js";
 
-export interface CommentFetchState { running: boolean; total: number; done: number; found: number; note?: string; error?: string }
+export interface CommentFetchState {
+	running: boolean;
+	total: number;
+	done: number;
+	found: number;
+	note?: string;
+	error?: string;
+	recentErrors?: Array<{ id: string; reason: string }>;
+}
 
 class CommentFetcher {
 	state: CommentFetchState = { running: false, total: 0, done: 0, found: 0 };
@@ -18,7 +27,7 @@ class CommentFetcher {
 	start(): boolean {
 		if (this.state.running) return false;
 		this.stopper = new AbortController();
-		this.state = { running: true, total: 0, done: 0, found: 0 };
+		this.state = { running: true, total: 0, done: 0, found: 0, recentErrors: [] };
 		void this.run(this.stopper.signal)
 			.catch((error) => { this.state.error = error instanceof Error ? error.message : String(error); })
 			.finally(() => { forgetCommentStatus(); this.state.running = false; this.state.note = undefined; this.stopper = null; });
@@ -27,7 +36,12 @@ class CommentFetcher {
 
 	stop(): void { this.stopper?.abort(); }
 
+	clearErrors(): void {
+		this.state = { ...this.state, error: undefined, recentErrors: [] };
+	}
+
 	private async run(signal: AbortSignal): Promise<void> {
+		const prisma = getPrismaClient();
 		const pause = Number(process.env.COMMENT_PAUSE_MS ?? 10_000);
 		const sleep = (ms: number) => new Promise<void>((done) => {
 			const timer = setTimeout(done, ms);
@@ -68,26 +82,42 @@ class CommentFetcher {
 			}
 			const error = result!.error;
 			if (!error && existsSync(temp)) {
-				await rename(temp, join(commentsDir(), `${id}.json`));
-				this.state.found++;
+				const dest = join(commentsDir(), `${id}.json`);
+				await rename(temp, dest);
+				const size = (await stat(dest).catch(() => null))?.size ?? 0;
+				const empty = size < 16 && ["null", "[]"].includes((await readFile(dest, "utf-8").catch(() => "")).trim());
+				if (!empty) this.state.found++;
 				failedInARow = 0;
-				console.log(`Comments for ${id}: saved`);
-			} else if (error && GONE.test(error) && !LIMITED.test(error)) {
-				// Gone from YouTube: "null", like a video with comments turned off, so it isn't asked for again.
-				await writeFile(join(commentsDir(), `${id}.json`), "null\n");
-				failedInARow = 0;
-				console.log(`Comments for ${id}: video is gone from YouTube`);
-			} else if (error && AGE.test(error)) {
-				console.log(`Comments for ${id}: skipped, age-restricted (needs cookies from a signed-in account)`);
+				console.log(`Comments for ${id}: ${empty ? "none" : "saved"}`);
 			} else {
-				const reason = error?.trim().split("\n").pop()?.slice(0, 200) || "yt-dlp wrote nothing";
-				console.warn(`Comments for ${id}: skipped, ${reason}`);
-				if (++failedInARow >= 3) {
-					this.state.error = error && LIMITED.test(error)
-						? "YouTube is limiting requests. Try again later, or add YouTube cookies in Manage."
-						: reason;
-					console.warn(`Comments: stopped, ${this.state.error}`);
-					return;
+				const kind = classifyYtDlpError(error);
+				const reason = compactYtDlpError(error, "yt-dlp wrote nothing");
+				if (kind === "gone") {
+					await prisma.video.update({ where: { videoId: id }, data: { goneFromYoutube: true } }).catch(() => {});
+					await writeFile(join(commentsDir(), `${id}.json`), "null\n");
+					failedInARow = 0;
+					console.log(`Comments for ${id}: video is gone from YouTube`);
+				} else if (kind === "age") {
+					await writeFile(join(commentsDir(), `${id}.json`), JSON.stringify({ skipped: "age" }) + "\n");
+					console.log(`Comments for ${id}: skipped, age-restricted`);
+				} else if (kind === "limited") {
+					console.warn(`Comments for ${id}: rate-limited, ${reason}`);
+					if (++failedInARow >= 3) {
+						this.state.error = RATE_LIMIT_MESSAGE;
+						console.warn(`Comments: stopped, ${this.state.error}`);
+						await rm(temp, { force: true });
+						return;
+					}
+				} else {
+					console.warn(`Comments for ${id}: failed, ${reason}`);
+					this.state.recentErrors = [...(this.state.recentErrors ?? []), { id, reason }].slice(-10);
+					if (++failedInARow >= 3) {
+						this.state.error = reason;
+						console.warn(`Comments: stopped, ${this.state.error}`);
+						await rm(temp, { force: true });
+						return;
+					}
+					await writeFile(join(commentsDir(), `${id}.json`), JSON.stringify({ skipped: "failed", reason }) + "\n");
 				}
 			}
 			await rm(temp, { force: true });

@@ -1,22 +1,192 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import {
-  getChannelImageStatus, getLikedOrderStatus, getMetadataFetchStatus, getMetadataStats, getTranscriptStatus, importLikedOrder,
-  getMissingCaptionList, getMissingCommentList, getCommentFetchStatus, getCommentStatus, startCommentFetch, stopCommentFetch, startCaptionFetch, startTranscribing, startChannelImageDownload, startMetadataFetch, stopTranscriptWork, type CommentFetchStatus, type CommentStatus, type LikedOrderStatus, type TranscriptStatus,
+  getChannelImageStatus,
+  getCommentFetchStatus,
+  getCommentStatus,
+  getLikedOrderStatus,
+  getMetadataFetchStatus,
+  getMetadataStats,
+  getMissingCaptionList,
+  getMissingCommentList,
+  getTranscriptStatus,
+  importLikedOrder,
+  retryChannelImagesFailed,
+  retryCommentsSkipped,
+  retryMetadataSkipped,
+  retryTranscriptSkipped,
+  startCaptionFetch,
+  startChannelImageDownload,
+  startCommentFetch,
+  startMetadataFetch,
+  startTranscribing,
+  stopChannelImageDownload,
+  stopCommentFetch,
+  stopMetadataFetch,
+  stopTranscriptWork,
+  type CommentFetchStatus,
+  type CommentStatus,
+  type LikedOrderStatus,
+  type TranscriptStatus,
 } from '../lib/api'
-import type { ChannelImageStatus, MetadataFetchStatus, MetadataStats } from '../types'
-import { Button, Checkbox, Row, Section } from './ui'
 import { saveText } from '../lib/save-text'
+import type { ChannelImageStatus, FetchItemError, MetadataFetchStatus, MetadataStats } from '../types'
+import { Button, Checkbox, cx, IconButton, ProgressBar, Section } from './ui'
 
 const err = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
-// Plain grey stat line: parts with 0 are left out, and nothing is shown when every part is 0.
-const stats = (...parts: [number, string][]) => parts.filter(([n]) => n > 0).map(([n, s]) => `${n.toLocaleString()} ${s}`).join(' · ')
-const line = (text: string) => text ? <span className="block whitespace-normal tabular-nums">{text}</span> : undefined
-// Nothing left to do: say so instead of showing a button that can't be pressed.
-const Complete = () => <span className="text-sm text-zinc-400">Complete</span>
+const formatHours = (seconds: number) => seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.round(seconds / 3600)} h`
+
+const UpToDate = () => <span className="text-[13px] text-zinc-500">Up to date</span>
+
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"
+      className={cx('h-4 w-4 transition-transform duration-150 ease-out', open && 'rotate-180')}>
+      <path d="M5.5 7.5 10 12l4.5-4.5" strokeLinecap="square" />
+    </svg>
+  )
+}
+
+/** One row in Missing info: quiet at rest, inline progress when running, details on demand. */
+function InfoRow({
+  label,
+  summary,
+  currentItem,
+  progress,
+  actions,
+  details,
+  defaultOpen,
+}: {
+  label: string
+  summary?: ReactNode
+  currentItem?: string
+  progress?: { value?: number; max?: number }
+  actions: ReactNode
+  details?: ReactNode
+  defaultOpen?: boolean
+}) {
+  const [open, setOpen] = useState(!!defaultOpen)
+  const panelId = useId()
+
+  return (
+    <div>
+      <div className="flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
+        <div className="min-w-[min(12rem,100%)] flex-1 basis-0">
+          <div className="font-medium text-white">{label}</div>
+          {summary && <div className="mt-0.5 break-words text-xs leading-relaxed text-zinc-400 tabular-nums">{summary}</div>}
+          {currentItem && <div className="mt-0.5 truncate text-xs text-zinc-500" title={currentItem}>{currentItem}</div>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          {details && (
+            <IconButton
+              aria-label={`${label} details`}
+              title={open ? 'Hide details' : 'Show details'}
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => setOpen((v) => !v)}
+              className={cx(open && 'bg-zinc-900 text-white')}
+            >
+              <ChevronIcon open={open} />
+            </IconButton>
+          )}
+        </div>
+      </div>
+
+      {progress && (
+        <div className="px-4 pb-3">
+          <ProgressBar label={`${label} progress`} value={progress.value} max={progress.max} />
+        </div>
+      )}
+
+      {details && open && (
+        <div id={panelId} className="yui-expand-in space-y-3 border-t border-zinc-800/80 bg-zinc-900/50 px-4 py-3 text-xs text-zinc-400">
+          {details}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Clean horizontal stat list inside a row's expanded details panel. */
+function StatBreakdown({ items, goneCount }: { items: Array<[number, string]>; goneCount?: number }) {
+  const visible = items.filter(([n]) => n > 0)
+  if (visible.length === 0 && !goneCount) return null
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
+      {visible.map(([n, text]) => (
+        <span key={text}>
+          <span className="font-medium text-zinc-200">{n.toLocaleString()}</span>{' '}
+          <span className="text-zinc-500">{text}</span>
+        </span>
+      ))}
+      {goneCount ? (
+        <span>
+          <span className="font-medium text-zinc-200">{goneCount.toLocaleString()}</span>{' '}
+          <span className="text-zinc-500">gone from YouTube</span>
+          <span className="mx-1.5 text-zinc-600">·</span>
+          <Link to="/only-on-yui" className="text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white hover:decoration-white">
+            View
+          </Link>
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+function AgeNotice({ count }: { count: number }) {
+  if (!count) return null
+  return (
+    <p className="text-zinc-400">
+      Age-restricted videos need{' '}
+      <a href="#youtube-cookies" className="text-zinc-200 underline decoration-zinc-500 underline-offset-2 hover:text-white hover:decoration-white">
+        YouTube cookies
+      </a>{' '}
+      to fetch.
+    </p>
+  )
+}
+
+function RecentFailures({ items }: { items?: FetchItemError[] }) {
+  if (!items?.length) return null
+  return (
+    <ul className="max-h-28 space-y-1 overflow-y-auto border-t border-zinc-800 pt-2 text-[11px] leading-relaxed">
+      {items.map((item, i) => (
+        <li key={`${item.id}-${i}`} className="flex gap-2 break-words">
+          <span className="flex-shrink-0 font-mono text-zinc-500">{item.id}</span>
+          <span className="min-w-0 text-zinc-400">{item.reason}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function AttentionParts({ missing, missingLabel = 'missing', ageRestricted = 0, failed = 0 }: {
+  missing: number
+  missingLabel?: string
+  ageRestricted?: number
+  failed?: number
+}) {
+  const parts: ReactNode[] = []
+  if (missing > 0) parts.push(<span key="m" className="text-zinc-400">{missing.toLocaleString()} {missingLabel}</span>)
+  if (ageRestricted > 0) parts.push(<span key="a" className="text-amber-400/90">{ageRestricted.toLocaleString()} need cookies</span>)
+  if (failed > 0) parts.push(<span key="f" className="text-amber-400/90">{failed.toLocaleString()} failed</span>)
+  if (!parts.length) return null
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 && <span className="mx-1.5 text-zinc-600">·</span>}
+          {part}
+        </span>
+      ))}
+    </>
+  )
+}
 
 export function MissingInfoSection() {
   return (
-    <Section title="Missing info">
+    <Section title="Missing info" id="missing-info">
       <VideoDetailsRow />
       <ChannelArtRow />
       <TranscriptsRow />
@@ -26,162 +196,114 @@ export function MissingInfoSection() {
   )
 }
 
-/** Comments for videos saved without them. Finding them reads every info.json, so it's done on request. */
-function CommentsRow() {
-  const [detail, setDetail] = useState<ReactNode>(undefined)
-  const [busy, setBusy] = useState(false)
-  const [run, setRun] = useState<CommentFetchStatus | null>(null)
-  const [cs, setCs] = useState<CommentStatus | null>(null)
-  const [csError, setCsError] = useState<string>()
-  const running = !!run?.running
-  const checking = !!cs?.checking
-  const known = !!run
-
-  const loadStats = () => getCommentStatus().then((s) => { setCs(s); setCsError(s.error) }).catch((e) => setCsError(err(e, 'Could not check')))
-  useEffect(() => { getCommentFetchStatus().then(setRun).catch(() => setRun({ running: false, total: 0, done: 0, found: 0 })) }, [])
-  // Once the run status is known and whenever a run stops (the backend recounts after a run).
-  useEffect(() => { if (known && !running) loadStats() }, [known, running])
-  useEffect(() => {
-    if (!running && !checking) return
-    const timer = setInterval(() => {
-      if (running) getCommentFetchStatus().then(setRun).catch(() => {})
-      else loadStats()
-    }, 2000)
-    return () => clearInterval(timer)
-  }, [running, checking])
-
-  const act = async (action: () => Promise<unknown>) => {
-    setDetail(undefined)
-    try { await action(); setRun(await getCommentFetchStatus()) } catch (e) { setDetail(<span className="text-red-400">{err(e, 'Could not start')}</span>) }
-  }
-  const save = async () => {
-    setBusy(true); setDetail('Checking every video…')
-    try {
-      const list = await getMissingCommentList()
-      if (list.count) saveText('missing-comments.txt', list.content)
-      setDetail(undefined)
-    } catch (e) { setDetail(<span className="text-red-400">{err(e, 'Could not make the list')}</span>) }
-    finally { setBusy(false) }
-  }
-  const status = running ? run.note ?? `${run.done.toLocaleString()} of ${run.total.toLocaleString()} · ${run.found.toLocaleString()} saved`
-    : run?.error ? <span className="text-red-400">{run.error}</span>
-    : csError ? <span className="text-red-400">{csError}</span>
-    : !cs ? undefined
-    : checking ? 'Checking…'
-    : line(stats([cs.saved, 'saved'], [cs.none, 'off or gone'], [cs.missing, 'missing']))
-  return (
-    <Row label="Comments" detail={detail ?? status}>
-      {running
-        ? <Button onClick={() => act(stopCommentFetch)}>Stop</Button>
-        : cs && !checking && !csError && !cs.missing ? <Complete />
-        : <>
-            <Button disabled={busy || checking || (!cs && !csError)} onClick={save}>Save list for yt-dlp</Button>
-            <Button disabled={busy || checking || (!cs && !csError)} onClick={() => act(startCommentFetch)}>Fetch {cs?.missing ? `${cs.missing.toLocaleString()} ` : ''}from YouTube</Button>
-          </>}
-    </Row>
-  )
-}
-
 /** Titles, dates and thumbnails fetched from YouTube for videos without an .info.json. */
 function VideoDetailsRow() {
   const [counts, setCounts] = useState<MetadataStats | null>(null)
   const [run, setRun] = useState<MetadataFetchStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const running = !!run?.isRunning
 
   const load = () => getMetadataStats().then(setCounts).catch((e) => setError(err(e, 'Could not load')))
   useEffect(() => { load(); getMetadataFetchStatus().then(setRun).catch(() => {}) }, [])
   useEffect(() => {
     if (!running) return
-    const timer = setInterval(() => getMetadataFetchStatus().then((s) => { setRun(s); if (!s.isRunning) load() }).catch(() => {}), 1000)
+    const timer = setInterval(() => {
+      getMetadataFetchStatus().then((s) => {
+        setRun(s)
+        if (!s.isRunning) load()
+      }).catch(() => {})
+    }, 1000)
     return () => clearInterval(timer)
   }, [running])
 
-  const missing = counts?.toFetch ?? 0
   const start = async () => {
     setError(null)
+    setBusy(true)
     try {
       // Next to the video when the library allows it, so the details travel with the file.
       await startMetadataFetch(undefined, counts?.canWriteToLibraries ? 'with_video' : 'app_data')
       setRun(await getMetadataFetchStatus())
     } catch (e) { setError(err(e, 'Could not start')) }
+    finally { setBusy(false) }
   }
 
-  return (
-    <Row label="Video details" detail={error ? <span className="text-red-400">{error}</span>
-      : running ? `${run.metadataFetched ?? 0} of ${run.metadataTotal ?? 0} fetched${run.metadataFailed ? ` · ${run.metadataFailed} failed` : ''}`
-      : counts ? line(stats([counts.toFetch, 'missing'], [counts.gone, 'gone from YouTube'])) : undefined}>
-      {counts && !running && !missing ? <Complete />
-        : <Button onClick={start} disabled={!counts || running}>{running ? 'Fetching…' : `Fetch ${missing.toLocaleString()} from YouTube`}</Button>}
-    </Row>
-  )
-}
-
-/** Captions from YouTube for videos without a subtitle file, for transcript search. */
-function TranscriptsRow() {
-  const [status, setStatus] = useState<TranscriptStatus | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const running = !!status?.fetch.running || !!status?.whisper.state.running
-
-  const load = () => getTranscriptStatus().then(setStatus).catch((e) => setError(err(e, 'Could not load')))
-  // On load and once more when a run stops, so the numbers and buttons update.
-  useEffect(() => { load() }, [running])
-  useEffect(() => {
-    if (!running) return
-    const timer = setInterval(load, 2000)
-    return () => clearInterval(timer)
-  }, [running])
-
-  const act = async (action: () => Promise<unknown>) => {
+  const stop = async () => {
     setError(null)
-    try { await action(); await load() } catch (e) { setError(err(e, 'Could not start')) }
+    try { await stopMetadataFetch(); setRun(await getMetadataFetchStatus()) }
+    catch (e) { setError(err(e, 'Could not stop')) }
   }
-  const f = status?.fetch
-  const w = status?.whisper
-  const ws = w?.state
-  const detail = (error && !ws?.running) || f?.error ? <span className="text-red-400">{error || f?.error}</span>
-    : f?.running ? f.note ?? `${f!.done.toLocaleString()} of ${f!.total.toLocaleString()} · ${f!.found.toLocaleString()} found`
-    : status ? line(stats([status.withText, 'searchable'], [status.none, 'none on YouTube'], [status.untried, 'not tried'])) : undefined
 
-  const whisperDetail = error && ws?.running ? <span className="text-red-400">{error}</span>
-    : ws?.error ? <span className="text-red-400">{ws.error}</span>
-    : ws?.phase === 'model' ? `Downloading the speech model · ${ws.modelPercent ?? 0}%`
-    : ws?.running ? `${ws.done.toLocaleString()} of ${ws.total.toLocaleString()}${ws.secondsLeft ? ` · about ${formatHours(ws.secondsLeft)} left` : ''}`
-    : w ? line([stats([w.waiting, 'videos without any text']), !w.modelReady && w.waiting > 0 ? `Runs on this server. Downloads a ${w.modelMB} MB model first.` : ''].filter(Boolean).join(' · '))
+  const retrySkipped = async () => {
+    setError(null)
+    setBusy(true)
+    try {
+      await retryMetadataSkipped()
+      await load()
+      setRun(await getMetadataFetchStatus())
+    } catch (e) { setError(err(e, 'Could not reset skipped videos')) }
+    finally { setBusy(false) }
+  }
+
+  const missing = counts?.toFetch ?? 0
+  const age = counts?.ageRestricted ?? 0
+  const failed = counts?.failed ?? 0
+  const skipped = age + failed
+  const runError = error || (!running ? run?.error : undefined)
+  const total = run?.metadataTotal ?? 0
+  const done = (run?.metadataFetched ?? 0) + (run?.metadataFailed ?? 0)
+
+  const summary = running
+    ? `${done.toLocaleString()} of ${total.toLocaleString()}${run?.metadataFailed ? ` · ${run.metadataFailed.toLocaleString()} skipped` : ''}`
+    : runError ? <span className="text-red-400">{runError}</span>
+    : counts ? <AttentionParts missing={missing} ageRestricted={age} failed={failed} />
     : undefined
 
-  return (
+  const details = counts && (
     <>
-    <Row label="Transcripts" detail={ws?.running ? undefined : detail}>
-      {f?.running
-        ? <Button onClick={() => act(stopTranscriptWork)}>Stop</Button>
-        : status && !status.untried ? <Complete />
-        : <>
-            <Button disabled={!status} onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))}>
-              Save list for yt-dlp
-            </Button>
-            <Button onClick={() => act(startCaptionFetch)} disabled={!status || running}>Fetch {status?.untried.toLocaleString() ?? ''} from YouTube</Button>
-          </>}
-    </Row>
-    {w?.available && (
-      <Row label="Transcribe the rest" detail={whisperDetail}>
-        {ws?.running
-          ? <Button onClick={() => act(stopTranscriptWork)}>Stop</Button>
-          : !w.waiting ? <Complete />
-          : <Button onClick={() => act(startTranscribing)} disabled={running}>Transcribe {w.waiting.toLocaleString()}</Button>}
-      </Row>
-    )}
+      <StatBreakdown
+        items={[
+          [counts.complete, 'complete'],
+          [missing, 'missing'],
+          [age, 'age-restricted'],
+          [failed, 'failed'],
+        ]}
+        goneCount={counts.gone}
+      />
+      <AgeNotice count={age} />
+      <RecentFailures items={run?.recentErrors} />
+      {skipped > 0 && !running && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={retrySkipped} disabled={busy}>
+            Retry {skipped.toLocaleString()} skipped
+          </Button>
+        </div>
+      )}
     </>
+  )
+
+  return (
+    <InfoRow
+      label="Video details"
+      summary={summary}
+      currentItem={running ? run?.currentMetadata : undefined}
+      progress={running ? { value: done, max: total || undefined } : undefined}
+      details={details}
+      actions={
+        running ? <Button onClick={stop}>Stop</Button>
+        : counts && !missing ? (skipped > 0 ? null : <UpToDate />)
+        : <Button onClick={start} disabled={!counts || busy}>Fetch {missing ? missing.toLocaleString() : ''}</Button>
+      }
+    />
   )
 }
 
-const formatHours = (seconds: number) => seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.round(seconds / 3600)} h`
-
-/** Avatars and banners. By default only channels with 5+ videos, so one-off liked uploaders don't flood it. */
+/** Channel avatars and banners. By default only channels with 5+ videos, so stray liked uploaders don't flood it. */
 function ChannelArtRow() {
   const [status, setStatus] = useState<ChannelImageStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [all, setAll] = useState(false)
+  const [busy, setBusy] = useState(false)
   const running = !!status?.isRunning
 
   const load = () => getChannelImageStatus(all).then(setStatus).catch((e) => setError(err(e, 'Could not load')))
@@ -194,16 +316,316 @@ function ChannelArtRow() {
 
   const start = async () => {
     setError(null)
-    try { await startChannelImageDownload(all); load() } catch (e) { setError(err(e, 'Could not start')) }
+    setBusy(true)
+    try { await startChannelImageDownload(all); await load() }
+    catch (e) { setError(err(e, 'Could not start')) }
+    finally { setBusy(false) }
   }
 
+  const stop = async () => {
+    setError(null)
+    try { await stopChannelImageDownload(); await load() }
+    catch (e) { setError(err(e, 'Could not stop')) }
+  }
+
+  const retryFailed = async () => {
+    setError(null)
+    setBusy(true)
+    try { await retryChannelImagesFailed(); await load() }
+    catch (e) { setError(err(e, 'Could not reset failed channels')) }
+    finally { setBusy(false) }
+  }
+
+  const missing = status?.missingEither ?? 0
+  const failed = status?.failed ?? 0
+  const runError = error || (!running ? status?.error : undefined)
+  const recentErrors: FetchItemError[] = (status?.errors ?? []).map((line, i) => {
+    const sep = line.indexOf(': ')
+    return sep > 0 ? { id: line.slice(0, sep), reason: line.slice(sep + 2) } : { id: `#${i + 1}`, reason: line }
+  })
+
+  const summary = running
+    ? `${status.processed.toLocaleString()} of ${status.totalEligible.toLocaleString()}`
+    : runError ? <span className="text-red-400">{runError}</span>
+    : status ? <AttentionParts missing={missing} failed={failed} />
+    : undefined
+
+  const details = status && (
+    <>
+      <StatBreakdown
+        items={[
+          [status.completeChannels, 'complete'],
+          [missing, 'missing'],
+          [failed, 'failed'],
+          [status.gone, 'gone from YouTube'],
+        ]}
+      />
+      <RecentFailures items={recentErrors} />
+      <Checkbox
+        className="text-xs! text-zinc-300!"
+        label="Include channels with under 5 videos"
+        checked={all}
+        disabled={running}
+        onChange={(e) => setAll(e.target.checked)}
+      />
+      {failed > 0 && !running && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={retryFailed} disabled={busy}>
+            Retry {failed.toLocaleString()} failed
+          </Button>
+        </div>
+      )}
+    </>
+  )
+
   return (
-    <Row label="Channel avatars and banners" detail={error ? <span className="text-red-400">{error}</span>
-      : running ? `${status.processed} of ${status.totalEligible}${status.currentChannel ? ` · ${status.currentChannel}` : ''}`
-      : <>{status && line([status.eligibleChannels > 0 ? `${status.completeChannels.toLocaleString()} of ${status.eligibleChannels.toLocaleString()}` : '', stats([status.missingEither, 'missing'], [status.gone, 'gone'])].filter(Boolean).join(' · '))}<Checkbox className="mt-1.5 text-xs! text-zinc-400!" label="Include channels with under 5 videos" checked={all} onChange={(e) => setAll(e.target.checked)} /></>}>
-      {status && !running && !status.missingEither ? <Complete />
-        : <Button onClick={start} disabled={!status || running}>{running ? 'Downloading…' : `Get ${status?.missingEither.toLocaleString() ?? ''} from YouTube`}</Button>}
-    </Row>
+    <InfoRow
+      label="Channel art"
+      summary={summary}
+      currentItem={running ? status?.currentChannel : undefined}
+      progress={running ? { value: status?.processed, max: status?.totalEligible || undefined } : undefined}
+      details={details}
+      actions={
+        running ? <Button onClick={stop}>Stop</Button>
+        : status && !missing ? (failed > 0 ? null : <UpToDate />)
+        : <Button onClick={start} disabled={!status || busy}>Fetch {missing ? missing.toLocaleString() : ''}</Button>
+      }
+    />
+  )
+}
+
+/** Captions from YouTube and optional local Whisper transcription, folded into one row. */
+function TranscriptsRow() {
+  const [status, setStatus] = useState<TranscriptStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const f = status?.fetch
+  const w = status?.whisper
+  const ws = w?.state
+  const running = !!f?.running || !!ws?.running
+
+  const load = () => getTranscriptStatus().then(setStatus).catch((e) => setError(err(e, 'Could not load')))
+  useEffect(() => { load() }, [running])
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(load, 2000)
+    return () => clearInterval(timer)
+  }, [running])
+
+  const act = async (action: () => Promise<unknown>) => {
+    setError(null)
+    setBusy(true)
+    try { await action(); await load() }
+    catch (e) { setError(err(e, 'Action failed')) }
+    finally { setBusy(false) }
+  }
+
+  const untried = status?.untried ?? 0
+  const age = status?.ageRestricted ?? 0
+  const failed = (status?.failed ?? 0) + (w?.failed ?? 0)
+  const skipped = age + failed
+  const canTranscribe = !!w?.available && (w?.waiting ?? 0) > 0
+  const transcribeIsPrimary = !running && !!status && untried === 0 && canTranscribe
+  const runError = error || (!running ? (f?.error || ws?.error) : undefined)
+
+  const summary = f?.running
+    ? f.note
+      ? <span className="text-amber-400">{f.note}</span>
+      : `Fetching captions · ${f.done.toLocaleString()} of ${f.total.toLocaleString()} · ${f.found.toLocaleString()} found`
+    : ws?.running
+      ? ws.phase === 'model'
+        ? `Downloading speech model · ${ws.modelPercent ?? 0}%`
+        : `Transcribing · ${ws.done.toLocaleString()} of ${ws.total.toLocaleString()}${ws.secondsLeft ? ` · about ${formatHours(ws.secondsLeft)} left` : ''}`
+    : runError ? <span className="text-red-400">{runError}</span>
+    : status
+      ? untried > 0
+        ? <AttentionParts missing={untried} ageRestricted={age} failed={failed} />
+        : canTranscribe
+          ? <AttentionParts missing={w!.waiting} missingLabel="without text" ageRestricted={age} failed={failed} />
+          : <AttentionParts missing={0} ageRestricted={age} failed={failed} />
+    : undefined
+
+  const progress = f?.running
+    ? { value: f.done, max: f.total || undefined }
+    : ws?.running
+      ? ws.phase === 'model'
+        ? { value: ws.modelPercent ?? 0, max: 100 }
+        : { value: ws.done, max: ws.total || undefined }
+      : undefined
+
+  const recentErrors = [...(f?.recentErrors ?? []), ...(ws?.recentErrors ?? [])].slice(-10)
+
+  const details = status && (
+    <>
+      <StatBreakdown
+        items={[
+          [status.withText, 'searchable'],
+          [status.none, 'none on YouTube'],
+          [untried, 'not tried'],
+          [age, 'age-restricted'],
+          [failed, 'failed'],
+        ]}
+        goneCount={status.gone}
+      />
+      <AgeNotice count={age} />
+      {canTranscribe && !w?.modelReady && (
+        <p className="text-zinc-500">
+          Server transcription downloads a {w!.modelMB} MB English speech model on first run and works at low priority.
+        </p>
+      )}
+      <RecentFailures items={recentErrors} />
+      {!running && (untried > 0 || (canTranscribe && !transcribeIsPrimary) || skipped > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {canTranscribe && !transcribeIsPrimary && (
+            <Button size="sm" onClick={() => act(startTranscribing)} disabled={busy}>
+              Transcribe {w!.waiting.toLocaleString()} on server
+            </Button>
+          )}
+          {untried > 0 && (
+            <Button size="sm" onClick={() => act(async () => saveText('missing-captions.txt', (await getMissingCaptionList()).content))} disabled={busy}>
+              Save list for yt-dlp
+            </Button>
+          )}
+          {skipped > 0 && (
+            <Button size="sm" onClick={() => act(() => retryTranscriptSkipped('all'))} disabled={busy}>
+              Retry {skipped.toLocaleString()} skipped
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  )
+
+  return (
+    <InfoRow
+      label="Transcripts"
+      summary={summary}
+      currentItem={f?.running ? f.current : ws?.running ? ws.current : undefined}
+      progress={progress}
+      details={details}
+      actions={
+        running ? <Button onClick={() => act(stopTranscriptWork)}>Stop</Button>
+        : !status ? <Button disabled>Fetch</Button>
+        : untried > 0 ? <Button onClick={() => act(startCaptionFetch)} disabled={busy}>Fetch {untried.toLocaleString()}</Button>
+        : canTranscribe ? <Button onClick={() => act(startTranscribing)} disabled={busy}>Transcribe {w!.waiting.toLocaleString()}</Button>
+        : skipped > 0 ? null : <UpToDate />
+      }
+    />
+  )
+}
+
+/** Comments for videos saved without them. Finding them reads every info.json, so it's cached in memory. */
+function CommentsRow() {
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [run, setRun] = useState<CommentFetchStatus | null>(null)
+  const [cs, setCs] = useState<CommentStatus | null>(null)
+  const [csError, setCsError] = useState<string>()
+  const running = !!run?.running
+  const checking = !!cs?.checking
+  const known = !!run
+
+  const loadStats = () => getCommentStatus().then((s) => { setCs(s); setCsError(s.error) }).catch((e) => setCsError(err(e, 'Could not check')))
+  useEffect(() => { getCommentFetchStatus().then(setRun).catch(() => setRun({ running: false, total: 0, done: 0, found: 0 })) }, [])
+  useEffect(() => { if (known && !running) loadStats() }, [known, running])
+  useEffect(() => {
+    if (!running && !checking) return
+    const timer = setInterval(() => {
+      if (running) getCommentFetchStatus().then(setRun).catch(() => {})
+      else loadStats()
+    }, 2000)
+    return () => clearInterval(timer)
+  }, [running, checking])
+
+  const act = async (action: () => Promise<unknown>) => {
+    setActionError(null)
+    setBusy(true)
+    try { await action(); setRun(await getCommentFetchStatus()) }
+    catch (e) { setActionError(err(e, 'Action failed')) }
+    finally { setBusy(false) }
+  }
+
+  const save = async () => {
+    setActionError(null)
+    setBusy(true)
+    try {
+      const list = await getMissingCommentList()
+      if (list.count) saveText('missing-comments.txt', list.content)
+    } catch (e) { setActionError(err(e, 'Could not make the list')) }
+    finally { setBusy(false) }
+  }
+
+  const retrySkipped = async () => {
+    setActionError(null)
+    setBusy(true)
+    try {
+      await retryCommentsSkipped()
+      setRun(await getCommentFetchStatus())
+      await loadStats()
+    } catch (e) { setActionError(err(e, 'Could not reset skipped videos')) }
+    finally { setBusy(false) }
+  }
+
+  const missing = cs?.missing ?? 0
+  const age = cs?.ageRestricted ?? 0
+  const failed = cs?.failed ?? 0
+  const skipped = age + failed
+  const runError = actionError || (!running ? run?.error : undefined) || csError
+
+  const summary = running
+    ? run.note
+      ? <span className={run.note.includes('limiting') ? 'text-amber-400' : 'text-zinc-400'}>{run.note}</span>
+      : `${run.done.toLocaleString()} of ${run.total.toLocaleString()} · ${run.found.toLocaleString()} saved`
+    : runError ? <span className="text-red-400">{runError}</span>
+    : checking ? 'Checking videos…'
+    : cs ? <AttentionParts missing={missing} ageRestricted={age} failed={failed} />
+    : undefined
+
+  const details = cs && !checking && (
+    <>
+      <StatBreakdown
+        items={[
+          [cs.saved, 'saved'],
+          [cs.none, 'off or none'],
+          [missing, 'missing'],
+          [age, 'age-restricted'],
+          [failed, 'failed'],
+        ]}
+        goneCount={cs.gone}
+      />
+      <AgeNotice count={age} />
+      <RecentFailures items={run?.recentErrors} />
+      {!running && (missing > 0 || skipped > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {missing > 0 && (
+            <Button size="sm" onClick={save} disabled={busy}>
+              Save list for yt-dlp
+            </Button>
+          )}
+          {skipped > 0 && (
+            <Button size="sm" onClick={retrySkipped} disabled={busy}>
+              Retry {skipped.toLocaleString()} skipped
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  )
+
+  return (
+    <InfoRow
+      label="Comments"
+      summary={summary}
+      progress={running ? { value: run.total ? run.done : undefined, max: run.total || undefined } : undefined}
+      details={details}
+      actions={
+        running ? <Button onClick={() => act(stopCommentFetch)}>Stop</Button>
+        : cs && !checking && !csError && !missing ? (skipped > 0 ? null : <UpToDate />)
+        : <Button disabled={busy || checking || (!cs && !csError)} onClick={() => act(startCommentFetch)}>
+            Fetch {missing ? missing.toLocaleString() : ''}
+          </Button>
+      }
+    />
   )
 }
 
@@ -222,23 +644,39 @@ function LikedOrderRow() {
     setMessage(null)
     try {
       const r = await importLikedOrder(await f.text())
-      setMessage({ text: `${r.updated} sorted${r.notFound ? ` · ${r.notFound} not in library` : ''}` })
+      setMessage({ text: `${r.updated.toLocaleString()} sorted${r.notFound ? ` · ${r.notFound.toLocaleString()} not in library` : ''}` })
       setStatus(await getLikedOrderStatus())
-    } catch (e) { setMessage({ text: err(e, 'Import failed'), bad: true }) } finally { setBusy(false) }
+    } catch (e) { setMessage({ text: err(e, 'Import failed'), bad: true }) }
+    finally { setBusy(false) }
   }
 
-  const summary = !status ? null : status.isImported
-    ? <span className="text-sm text-zinc-400 tabular-nums">{status.withOrder.toLocaleString()} of {status.totalLiked.toLocaleString()} sorted</span>
-    : null
+  const summary = message
+    ? <span className={message.bad ? 'text-red-400' : 'text-emerald-400'}>{message.text}</span>
+    : status?.isImported
+      ? `${status.withOrder.toLocaleString()} of ${status.totalLiked.toLocaleString()} sorted`
+      : status && status.totalLiked > 0
+        ? `${status.totalLiked.toLocaleString()} liked videos unsorted`
+        : undefined
 
   return (
-    <Row label="Liked videos order" detail={message ? <span className={message.bad ? 'text-red-400' : 'text-emerald-400'}>{message.text}</span>
-      : 'A .txt file with “number video_id” on each line, 1 for your oldest like'}>
-      {summary}
-      <input ref={file} type="file" accept=".txt,text/plain" className="hidden" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = '' }} />
-      <Button onClick={() => file.current?.click()} disabled={busy}>
-        {busy ? 'Importing…' : status?.isImported ? 'Replace file' : 'Import file'}
-      </Button>
-    </Row>
+    <InfoRow
+      label="Liked videos order"
+      summary={summary}
+      details={
+        <p className="text-zinc-400">
+          Import a <code className="font-mono text-[11px] text-zinc-200">.txt</code> file with{' '}
+          <code className="font-mono text-[11px] text-zinc-200">number video_id</code> on each line (1 for your oldest like).
+        </p>
+      }
+      actions={
+        <>
+          <input ref={file} type="file" accept=".txt,text/plain" className="hidden"
+            onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = '' }} />
+          <Button onClick={() => file.current?.click()} disabled={busy}>
+            {busy ? 'Importing…' : status?.isImported ? 'Replace file' : 'Import file'}
+          </Button>
+        </>
+      }
+    />
   )
 }

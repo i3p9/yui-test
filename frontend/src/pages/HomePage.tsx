@@ -5,7 +5,7 @@ import { VideoGrid, FeedFooter } from '../components/VideoGrid'
 import { VideoCard, type VideoCardData } from '../components/VideoCard'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { Page, ErrorBanner, Chip, ChipRow, Toast } from '../components/ui'
+import { Page, ErrorBanner, Chip, ChipRow, ScrollShelf, Toast } from '../components/ui'
 import { Welcome } from '../components/Welcome'
 import type { Channel } from '../types'
 
@@ -22,7 +22,7 @@ export function HomePage() {
   const [videos, setVideos] = useState<VideoCardData[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [page, setPage] = useState(1)
+  const [feed, setFeed] = useState<{ channelId: string | null; page: number }>({ channelId, page: 1 })
   const [hasMore, setHasMore] = useState(false)
   const request = useRef(0)
 
@@ -34,29 +34,31 @@ export function HomePage() {
   }
   useEffect(loadChannels, [])
 
-  // Switching the channel filter starts the list over.
-  useEffect(() => { setVideos([]); setPage(1) }, [channelId])
+  // Switching the channel filter starts at page 1 while keeping the current grid calmly dimmed until results arrive.
+  useEffect(() => {
+    setFeed((f) => (f.channelId === channelId ? f : { channelId, page: 1 }))
+  }, [channelId])
 
-  const loadVideos = async () => {
+  const loadVideos = async (target = feed) => {
     const id = ++request.current // ignore responses from an older filter/page
     try {
       setLoading(true)
       setError(null)
-      const response = channelId
-        ? await getChannelVideos(channelId, { page, limit: 40, sort: 'uploadDate' })
-        : await getLatestVideos({ page, limit: 40 })
+      const response = target.channelId
+        ? await getChannelVideos(target.channelId, { page: target.page, limit: 40, sort: 'uploadDate' })
+        : await getLatestVideos({ page: target.page, limit: 40 })
       if (id !== request.current) return
-      setVideos((prev) => (page === 1 ? response.videos : [...prev, ...response.videos]))
-      setHasMore(page < response.pagination.pages)
+      setVideos((prev) => (target.page === 1 ? response.videos : [...prev, ...response.videos]))
+      setHasMore(target.page < response.pagination.pages)
     } catch (err) {
       if (id === request.current) setError(err instanceof Error ? err.message : 'Failed to load videos')
     } finally {
       if (id === request.current) setLoading(false)
     }
   }
-  useEffect(() => { loadVideos() }, [page, channelId])
+  useEffect(() => { void loadVideos(feed) }, [feed])
 
-  const sentinelRef = useInfiniteScroll(() => setPage((p) => p + 1), !loading && hasMore)
+  const sentinelRef = useInfiniteScroll(() => setFeed((f) => ({ ...f, page: f.page + 1 })), !loading && hasMore)
   const selectChannel = (id: string | null) => setParams(id ? { channel: id } : {}, { replace: false })
   const selected = channels.find((c) => c.uploaderId === channelId)
   const chipChannels = channels.filter((c, i) => i < CHIP_LIMIT || c.uploaderId === channelId)
@@ -112,18 +114,18 @@ export function HomePage() {
       {!channelId && resume.length > 0 && (
         <section className="mb-8" aria-labelledby="resume-title">
           <h2 id="resume-title" className={heading}>Continue watching</h2>
-          <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6">
+          <ScrollShelf label="Continue watching">
             {resume.map(({ video, percent }, index) => (
               <div key={video.videoId} className="group/resume relative w-64 flex-shrink-0 md:w-72">
                 <VideoCard video={video} progress={percent} />
                 <button type="button" aria-label={`Remove “${video.title}” from Continue watching`} title="Remove"
                   onClick={() => remove(index)}
-                  className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center bg-[#000]/75 text-[#fff] hover:bg-[#000] md:opacity-0 md:group-hover/resume:opacity-100 md:focus-visible:opacity-100">
+                  className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center bg-[#000]/75 text-[#fff] transition duration-150 hover:bg-[#000] active:scale-95 md:opacity-0 md:group-hover/resume:opacity-100 md:focus-visible:opacity-100">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
               </div>
             ))}
-          </div>
+          </ScrollShelf>
         </section>
       )}
 
@@ -132,12 +134,12 @@ export function HomePage() {
       <section aria-labelledby="latest-title">
         <h2 id="latest-title" className={heading}>{selected ? selected.name : 'Latest'}</h2>
         {error ? (
-          <ErrorBanner onRetry={loadVideos}>{error}</ErrorBanner>
+          <ErrorBanner onRetry={() => loadVideos(feed)}>{error}</ErrorBanner>
         ) : (
-          <VideoGrid videos={videos} loading={loading} hideChannel={!!channelId} />
+          <VideoGrid videos={videos} loading={loading} refreshing={loading && feed.page === 1 && videos.length > 0} hideChannel={!!channelId} />
         )}
         <div ref={sentinelRef} />
-        <FeedFooter loading={loading} count={videos.length} />
+        <FeedFooter loading={loading && feed.page > 1} count={videos.length} />
       </section>
     </Page>
   )

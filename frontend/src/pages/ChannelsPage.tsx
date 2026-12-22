@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getChannels } from "../lib/api";
-import { ChannelCard } from "../components/ChannelCard";
-import { Page, PageHeader, Spinner, ErrorBanner, EmptyState, Input, Select } from "../components/ui";
+import { ChannelCard, ChannelCardSkeleton } from "../components/ChannelCard";
+import { Page, PageHeader, ErrorBanner, EmptyState, Input, Select } from "../components/ui";
 import type { Channel } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
@@ -60,7 +60,9 @@ export function ChannelsPage() {
 			{error ? (
 				<ErrorBanner onRetry={loadChannels}>{error}</ErrorBanner>
 			) : loading ? (
-				<Spinner label='Loading' />
+				<div aria-busy="true" aria-label="Loading channels" className='grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8'>
+					{Array.from({ length: 16 }, (_, i) => <ChannelCardSkeleton key={i} />)}
+				</div>
 			) : channels.length === 0 ? (
 				<EmptyState title='No channels'>
 					<Link to='/manage' className='underline hover:text-white'>Add a folder</Link> to see your channels.

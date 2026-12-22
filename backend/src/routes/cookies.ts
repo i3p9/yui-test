@@ -1,6 +1,8 @@
 // YouTube cookies, shared by downloads and the caption fetch, so they work with downloads off too.
 import type { FastifyPluginAsync } from 'fastify';
 import { z, ZodError } from 'zod';
+import { getPrismaClient } from '../lib/database.js';
+import { clearSkippedComments } from '../services/comments.js';
 import { downloadService } from '../services/download-service.js';
 import { DownloadError } from '../services/download-validation.js';
 import { cookieFile, cookieStatus, deleteCookies, writeCookies } from '../services/download-storage.js';
@@ -22,7 +24,15 @@ const cookies: FastifyPluginAsync = async app => {
   app.get('/', cookieStatus);
   app.put('/', { bodyLimit: 2 * 1024 * 1024 }, async request => {
     const { content } = z.object({ content: z.string().max(1024 * 1024) }).strict().parse(request.body);
-    await whenIdle(() => writeCookies(content)); return cookieStatus();
+    await whenIdle(() => writeCookies(content));
+    // Age-restricted items skipped before cookies existed can now be fetched.
+    const prisma = getPrismaClient();
+    await Promise.all([
+      prisma.video.updateMany({ where: { detailsStatus: 'age' }, data: { detailsStatus: null } }),
+      prisma.transcript.deleteMany({ where: { source: 'age' } }),
+      clearSkippedComments(['age']),
+    ]).catch(() => {});
+    return cookieStatus();
   });
   app.delete('/', async () => { await whenIdle(deleteCookies); return cookieStatus(); });
   // Ask YouTube for one item of your liked videos, which only works signed in.

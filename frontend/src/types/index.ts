@@ -139,6 +139,7 @@ export interface ChannelImageStatus {
 	bannersDownloaded: number;
 	failed: number;
 	currentChannel?: string;
+	error?: string;
 	errors: string[];
 	eligibleChannels: number;
 	completeChannels: number;
@@ -198,16 +199,25 @@ export interface MetadataStats {
 	incompleteTotal: number;
 	fromFilename: number;
 	generatedThumbnailsCount: number;
+	totalVideos: number;
+	complete: number;
 	/** Videos the details fetch would work on, each counted once. */
 	toFetch: number;
 	/** On-disk videos YouTube no longer has. */
 	gone: number;
+	ageRestricted: number;
+	failed: number;
 	libraryPermissions: Array<{
 		path: string;
 		name: string;
 		writable: boolean;
 	}>;
 	canWriteToLibraries: boolean;
+}
+
+export interface FetchItemError {
+	id: string;
+	reason: string;
 }
 
 export interface MetadataFetchStatus {
@@ -218,6 +228,8 @@ export interface MetadataFetchStatus {
 	metadataFailed?: number;
 	metadataThumbnailsFetched?: number;
 	currentMetadata?: string;
+	error?: string;
+	recentErrors?: FetchItemError[];
 }
 
 export interface DangerStats {

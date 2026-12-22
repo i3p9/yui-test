@@ -19,9 +19,11 @@ import { ChannelImageDownloader } from "../services/channel-image-downloader.js"
 import { channelImageState } from "../lib/channel-image-state.js";
 import { acquireBackgroundJob } from "../lib/background-job.js";
 import { scanState } from "../lib/scan-state.js";
+import { getPrismaClient } from "../lib/database.js";
 
 const configRoutes: FastifyPluginAsync = async (fastify) => {
 	let currentDownload: Promise<void> | null = null;
+	let currentDownloadStopper: AbortController | null = null;
 	const channelImageDownloader = new ChannelImageDownloader();
 
 	// GET /api/config - Get current configuration
@@ -199,8 +201,9 @@ const configRoutes: FastifyPluginAsync = async (fastify) => {
 
 		const release = acquireBackgroundJob("channel-images");
 		if (!release) return reply.code(409).send({ error: "Another background job is running" });
+		currentDownloadStopper = new AbortController();
 		currentDownload = channelImageDownloader
-			.downloadMissingImages(all ? 1 : undefined)
+			.downloadMissingImages(all ? 1 : undefined, currentDownloadStopper.signal)
 			.catch((error) => {
 				channelImageState.addError(String(error));
 				channelImageState.complete();
@@ -208,12 +211,29 @@ const configRoutes: FastifyPluginAsync = async (fastify) => {
 			})
 			.finally(() => {
 				currentDownload = null;
+				currentDownloadStopper = null;
 				release();
 			});
 
 		return {
 			message: "Channel image download started",
 		};
+	});
+
+	// POST /api/config/channel-images/stop
+	fastify.post("/channel-images/stop", async () => {
+		currentDownloadStopper?.abort();
+		return { stopping: true };
+	});
+
+	// POST /api/config/channel-images/retry
+	fastify.post("/channel-images/retry", async () => {
+		const res = await getPrismaClient().channel.updateMany({
+			where: { artStatus: "failed" },
+			data: { artStatus: null },
+		});
+		channelImageState.clearErrors();
+		return { cleared: res.count };
 	});
 };
 

@@ -4,7 +4,7 @@ import { formatFullDate } from '../utils/format'
 import { Button, Menu, Row } from './ui'
 
 /** YouTube cookies, shared by downloads and the caption fetch. Checked when added, and on demand. */
-export function CookiesRow() {
+export function CookiesRow({ onChange }: { onChange?: () => void }) {
   const [status, setStatus] = useState<CookieStatus | null>(null)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -19,6 +19,7 @@ export function CookiesRow() {
   const upload = (file: File | undefined) => file && run(async () => {
     if (file.size > 1024 * 1024) throw new Error('Cookie file is over 1 MB')
     setStatus(await uploadCookies(await file.text()))
+    onChange?.()
     setResult(await checkCookies())
   })
 
@@ -30,7 +31,7 @@ export function CookiesRow() {
   return (
     <Row label="YouTube cookies" detail={detail}>
       {status?.present && <Button disabled={busy} onClick={check}>Check</Button>}
-      <label className="inline-flex h-8 cursor-pointer items-center border border-zinc-700 bg-zinc-900 px-3 text-[13px] font-medium text-zinc-200 hover:border-zinc-500 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white">
+      <label className="inline-flex h-8 cursor-pointer items-center border border-zinc-700 bg-zinc-900 px-3 text-[13px] font-medium text-zinc-200 transition duration-150 hover:border-zinc-500 active:scale-[0.98] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]">
         {status?.present ? 'Replace' : 'Add cookies.txt'}
         <input type="file" accept=".txt" className="sr-only" disabled={busy}
           onChange={(e) => { void upload(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} />

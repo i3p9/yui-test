@@ -14,10 +14,13 @@ import {
 	getVideoNavigation,
 	updateWatchProgress,
 	getWatchProgress,
+	getProgressFor,
+	markWatched,
+	clearWatchProgress,
 	getThumbnailUrl,
 	getPreviewsUrl,
 } from "../lib/api";
-import { EmptyState, Button, buttonClass } from "../components/ui";
+import { EmptyState, Button, FadeImg, Menu, Toast, buttonClass } from "../components/ui";
 import type { VideoDetails } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useMediaSession } from "../hooks/useMediaSession";
@@ -87,16 +90,34 @@ export function WatchPage() {
 
 	const [video, setVideo] = useState<VideoDetails | null>(null);
 	const [relatedVideos, setRelatedVideos] = useState<Video[]>([]);
+	const [relatedProgress, setRelatedProgress] = useState<Record<string, number>>({});
+	const [sidebarNotice, setSidebarNotice] = useState<{ videoId: string; prev: number; watched: boolean } | null>(null);
+	const sidebarTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const [prevVideo, setPrevVideo] = useState<Video | null>(null);
 	const [nextVideo, setNextVideo] = useState<Video | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [showFullDescription, setShowFullDescription] =
 		useState(false);
+	const [activeChapter, setActiveChapter] = useState(-1);
+	const activeChapterRef = useRef(-1);
+	const chaptersRef = useRef(video?.chapters);
+	chaptersRef.current = video?.chapters;
+	const videoReq = useRef(0);
+	const relatedReq = useRef(0);
+	const navReq = useRef(0);
+
+	useEffect(() => () => clearTimeout(sidebarTimer.current), []);
 
 	useEffect(() => {
 		if (videoId) {
+			// Show loading state immediately on video switch instead of leaving the previous video playing.
+			setVideo(null);
+			setError(null);
+			setLoading(true);
 			setShowFullDescription(false);
+			activeChapterRef.current = -1;
+			setActiveChapter(-1);
 			loadVideo();
 			loadRelated();
 			loadNavigation();
@@ -105,6 +126,7 @@ export function WatchPage() {
 
 	const loadVideo = async () => {
 		if (!videoId) return;
+		const id = ++videoReq.current;
 
 		try {
 			setLoading(true);
@@ -115,24 +137,39 @@ export function WatchPage() {
 				getVideo(videoId),
 				getWatchProgress(videoId).catch(() => ({ progress: null })),
 			]);
+			if (id !== videoReq.current) return;
 			const saved = progressData.progress;
 			startAt.current = startParam !== null ? { at: Math.max(0, Number(startParam) || 0), explicit: true }
 				: saved && !saved.completed ? { at: saved.positionSeconds, explicit: false } : null;
 			setVideo(data);
 		} catch (err) {
+			if (id !== videoReq.current) return;
 			setError(
 				err instanceof Error ? err.message : "Failed to load video"
 			);
 		} finally {
-			setLoading(false);
+			if (id === videoReq.current) setLoading(false);
 		}
 	};
 
 	const loadRelated = async () => {
 		if (!videoId) return;
+		const id = ++relatedReq.current;
 		try {
 			const data = await getRelatedVideos(videoId, 20);
+			if (id !== relatedReq.current) return;
 			setRelatedVideos(data.videos);
+			const ids = data.videos.map((v) => v.videoId);
+			if (ids.length) {
+				getProgressFor(ids)
+					.then((r) => {
+						if (id !== relatedReq.current) return;
+						setRelatedProgress(Object.fromEntries(ids.map((vid) => [vid, r.progress[vid] ?? 0])));
+					})
+					.catch(() => {});
+			} else {
+				setRelatedProgress({});
+			}
 		} catch (err) {
 			console.error("Failed to load related videos:", err);
 		}
@@ -140,13 +177,33 @@ export function WatchPage() {
 
 	const loadNavigation = async () => {
 		if (!videoId) return;
+		const id = ++navReq.current;
 		try {
 			const data = await getVideoNavigation(videoId);
+			if (id !== navReq.current) return;
 			setPrevVideo(data.prev);
 			setNextVideo(data.next);
 		} catch (err) {
 			console.error("Failed to load navigation:", err);
 		}
+	};
+
+	const toggleRelatedWatched = (targetId: string, nextWatched: boolean) => {
+		const prev = relatedProgress[targetId] ?? 0;
+		setRelatedProgress((p) => ({ ...p, [targetId]: nextWatched ? 100 : 0 }));
+		void (nextWatched ? markWatched(targetId) : clearWatchProgress(targetId)).catch(() => {});
+		clearTimeout(sidebarTimer.current);
+		setSidebarNotice({ videoId: targetId, prev, watched: nextWatched });
+		sidebarTimer.current = setTimeout(() => setSidebarNotice(null), 4000);
+	};
+
+	const undoSidebarNotice = () => {
+		if (!sidebarNotice) return;
+		clearTimeout(sidebarTimer.current);
+		const { videoId: targetId, prev, watched } = sidebarNotice;
+		setRelatedProgress((p) => ({ ...p, [targetId]: prev }));
+		setSidebarNotice(null);
+		void (watched ? clearWatchProgress(targetId) : markWatched(targetId)).catch(() => {});
 	};
 
 	const saveProgress = async () => {
@@ -218,18 +275,35 @@ export function WatchPage() {
 		...(previews && { previewThumbnails: { enabled: true, src: getPreviewsUrl(previews) } }),
 	}), [chapters, previews]);
 
+	// Update the highlighted chapter only when playback crosses a chapter boundary.
+	const syncChapter = () => {
+		const list = chaptersRef.current;
+		const p = playerRef.current?.plyr;
+		if (!list?.length || !p) return;
+		const t = p.currentTime;
+		let idx = -1;
+		for (let i = list.length - 1; i >= 0; i--) {
+			if (t >= list[i].start - 0.25) { idx = i; break; }
+		}
+		if (idx !== activeChapterRef.current) {
+			activeChapterRef.current = idx;
+			setActiveChapter(idx);
+		}
+	};
+
 	// Plyr swaps in its own <video> element when it loads a source, so React's
 	// media props never fire. Media events don't bubble, but they do pass through
 	// ancestors in the capture phase, so listen on the box we own.
-	const handlers = useRef({ handleTimeUpdate, applyStart, saveProgress });
-	handlers.current = { handleTimeUpdate, applyStart, saveProgress };
+	const handlers = useRef({ handleTimeUpdate, applyStart, saveProgress, syncChapter });
+	handlers.current = { handleTimeUpdate, applyStart, saveProgress, syncChapter };
 	const playerBox = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const box = playerBox.current;
 		if (!box) return;
 		const listeners: [string, () => void][] = [
-			["timeupdate", () => handlers.current.handleTimeUpdate()],
-			...(["loadedmetadata", "canplay", "playing"] as const).map((type): [string, () => void] => [type, () => handlers.current.applyStart()]),
+			["timeupdate", () => { handlers.current.handleTimeUpdate(); handlers.current.syncChapter(); }],
+			["seeked", () => handlers.current.syncChapter()],
+			...(["loadedmetadata", "canplay", "playing"] as const).map((type): [string, () => void] => [type, () => { handlers.current.applyStart(); handlers.current.syncChapter(); }]),
 			["pause", () => handlers.current.saveProgress()],
 			// Remember mute between videos, so a muted viewer isn't surprised by sound.
 			["volumechange", () => { const p = playerRef.current?.plyr; if (p) localStorage.setItem("yui_muted", p.muted ? "1" : "0"); }],
@@ -323,15 +397,15 @@ export function WatchPage() {
 													<LinkedText text={video.description} onSeek={seek} />
 												</div>
 												{(video.description.length > 200 || video.description.split("\n").length > 3) && (
-													<button onClick={() => setShowFullDescription(!showFullDescription)} className='mt-1 font-semibold hover:text-zinc-300'>
-														{showFullDescription ? "Show less" : "more"}
+													<button type="button" onClick={() => setShowFullDescription(!showFullDescription)} className='mt-1 font-semibold transition-colors hover:text-zinc-300'>
+														{showFullDescription ? "Show less" : "Show more"}
 													</button>
 												)}
 											</>
 										)}
 									</div>
 								)}
-								<Chapters chapters={video.chapters} onSeek={seek} />
+								<Chapters chapters={video.chapters} activeIndex={activeChapter} onSeek={seek} />
 								<Comments key={video.videoId} videoId={video.videoId} onSeek={seek} />
 							</>
 						) : (
@@ -362,34 +436,55 @@ export function WatchPage() {
 										</div>
 									</div>
 							  ))
-							: relatedVideos.map((rv) => (
-									<Link key={rv.videoId} to={`/watch/${rv.videoId}`} className='group flex gap-3'>
-										<div className='relative w-40 aspect-video flex-shrink-0 overflow-hidden bg-zinc-900'>
-											{rv.hasThumbnails || rv.thumbnailPath ? (
-												<img src={getThumbnailUrl(rv.videoId, "small")} alt='' loading='lazy' className='w-full h-full object-cover' />
-											) : (
-												<div className='w-full h-full flex items-center justify-center'>
-													<svg className='w-8 h-8 text-zinc-700' fill='currentColor' viewBox='0 0 24 24' aria-hidden='true'><path d='M8 5v14l11-7z' /></svg>
+							: relatedVideos.map((rv) => {
+									const pct = relatedProgress[rv.videoId] ?? 0;
+									const watched = pct === 100;
+									return (
+										<div key={rv.videoId} className='group flex items-start gap-2'>
+											<Link to={`/watch/${rv.videoId}`} className='flex min-w-0 flex-1 gap-3'>
+												<div className='relative w-40 aspect-video flex-shrink-0 overflow-hidden bg-zinc-900'>
+													{rv.hasThumbnails || rv.thumbnailPath ? (
+														<FadeImg src={getThumbnailUrl(rv.videoId, "small")} alt='' loading='lazy' className='h-full w-full object-cover transition duration-200 ease-out group-hover:scale-[1.015] motion-reduce:group-hover:scale-100' />
+													) : (
+														<div className='w-full h-full flex items-center justify-center'>
+															<svg className='w-8 h-8 text-zinc-700' fill='currentColor' viewBox='0 0 24 24' aria-hidden='true'><path d='M8 5v14l11-7z' /></svg>
+														</div>
+													)}
+													{!!rv.durationSeconds && (
+														<span className='absolute bottom-1 right-1 bg-[#000]/80 px-1 text-[11px] text-[#fff] font-semibold tabular-nums'>
+															{formatDuration(rv.durationSeconds)}
+														</span>
+													)}
+													{pct > 0 && (
+														<div className='absolute inset-x-0 bottom-0 h-1 bg-zinc-700/80'>
+															<div className='h-full bg-accent' style={{ width: `${pct}%` }} />
+														</div>
+													)}
 												</div>
-											)}
-											{!!rv.durationSeconds && (
-												<span className='absolute bottom-1 right-1 bg-[#000]/80 px-1 text-[11px] text-[#fff] font-semibold tabular-nums'>
-													{formatDuration(rv.durationSeconds)}
-												</span>
-											)}
+												<div className='flex-1 min-w-0'>
+													<h3 className='text-sm font-medium leading-snug line-clamp-2 group-hover:text-zinc-300'>{rv.title}</h3>
+													{!sameChannel && rv.uploader && <p className='mt-1 text-xs text-zinc-400 truncate'>{rv.uploader}</p>}
+													{rv.uploadDate && (
+														<p className='mt-0.5 text-xs text-zinc-500' title={formatFullDate(rv.uploadDate)}>{formatUploadDate(rv.uploadDate)}</p>
+													)}
+												</div>
+											</Link>
+											<Menu label='More actions' className='-mr-2 flex-shrink-0' buttonClassName='h-8 w-8'
+												icon={<svg viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><circle cx='12' cy='5' r='1.8' /><circle cx='12' cy='12' r='1.8' /><circle cx='12' cy='19' r='1.8' /></svg>}
+												items={[watched
+													? { label: 'Mark as unwatched', onSelect: () => toggleRelatedWatched(rv.videoId, false) }
+													: { label: 'Mark as watched', onSelect: () => toggleRelatedWatched(rv.videoId, true) }]} />
 										</div>
-										<div className='flex-1 min-w-0'>
-											<h3 className='text-sm font-medium leading-snug line-clamp-2 group-hover:text-zinc-300'>{rv.title}</h3>
-											{!sameChannel && rv.uploader && <p className='mt-1 text-xs text-zinc-400 truncate'>{rv.uploader}</p>}
-											{rv.uploadDate && (
-												<p className='mt-0.5 text-xs text-zinc-500' title={formatFullDate(rv.uploadDate)}>{formatUploadDate(rv.uploadDate)}</p>
-											)}
-										</div>
-									</Link>
-							  ))}
+									);
+							  })}
 					</div>
 				</div>
 			</aside>
+			{sidebarNotice && (
+				<Toast action={{ label: 'Undo', onClick: undoSidebarNotice }}>
+					{sidebarNotice.watched ? 'Marked as watched' : 'Marked as unwatched'}
+				</Toast>
+			)}
 		</div>
 	);
 }

@@ -1,18 +1,45 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { clearWatchProgress, getWatchProgress, markWatched } from '../lib/api'
-import { Menu } from './ui'
+import { Menu, Toast } from './ui'
 
-/** "⋯" on the watch page with Mark as watched / unwatched. */
+/** "⋯" on the watch page with Mark as watched / unwatched and an Undo toast. */
 export function WatchedMenu({ videoId }: { videoId: string }) {
   const [watched, setWatched] = useState(false)
+  const [notice, setNotice] = useState<boolean | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
   useEffect(() => {
     setWatched(false)
-    getWatchProgress(videoId).then((r) => setWatched(!!r.progress?.completed)).catch(() => {})
+    setNotice(null)
+    clearTimeout(timer.current)
+    let live = true
+    getWatchProgress(videoId).then((r) => { if (live) setWatched(!!r.progress?.completed) }).catch(() => {})
+    return () => { live = false }
   }, [videoId])
-  const toggle = () => {
-    setWatched(!watched)
-    void (watched ? clearWatchProgress(videoId) : markWatched(videoId)).catch(() => setWatched(watched))
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const apply = (next: boolean, showToast: boolean) => {
+    setWatched(next)
+    void (next ? markWatched(videoId) : clearWatchProgress(videoId)).catch(() => setWatched(!next))
+    clearTimeout(timer.current)
+    if (showToast) {
+      setNotice(next)
+      timer.current = setTimeout(() => setNotice(null), 4000)
+    } else {
+      setNotice(null)
+    }
   }
-  return <Menu label="More actions" buttonClassName="h-9 w-9"
-    items={[{ label: watched ? 'Mark as unwatched' : 'Mark as watched', onSelect: toggle }]} />
+
+  return (
+    <>
+      <Menu label="More actions" buttonClassName="h-9 w-9"
+        items={[{ label: watched ? 'Mark as unwatched' : 'Mark as watched', onSelect: () => apply(!watched, true) }]} />
+      {notice !== null && (
+        <Toast action={{ label: 'Undo', onClick: () => apply(!notice, false) }}>
+          {notice ? 'Marked as watched' : 'Marked as unwatched'}
+        </Toast>
+      )}
+    </>
+  )
 }

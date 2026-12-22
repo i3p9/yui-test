@@ -68,7 +68,8 @@ test('fetches captions, imports ones already in the folder, remembers videos wit
     assert.equal(captionFetcher.state.error, undefined);
     assert.equal(captionFetcher.state.found, 2);
     const status = await transcriptStatus();
-    assert.deepEqual([status.withText, status.none, status.untried], [2, 1, 5]);
+    assert.deepEqual([status.withText, status.none, status.gone, status.ageRestricted, status.untried], [2, 0, 1, 3, 2]);
+    assert.equal((await getPrismaClient().video.findUniqueOrThrow({ where: { videoId: 'bbbbbbbbbbb' } })).goneFromYoutube, true);
     assert.equal((await new SearchService().searchTranscripts('another machine')).items[0]?.video.videoId, 'ddddddddddd');
     assert.equal(existsSync(join(dir, 'asked-for-ddd')), false, 'YouTube is not asked for captions already in the folder');
     const found = await new SearchService().searchTranscripts('earnings');
